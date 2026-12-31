@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMovie, getRelated } from '@/lib/catalog';
-import { Poster, MovieCard, SampleBadge, Attribution, ChennaiTheatres, formatDate, formatDateTime } from '@/components/ui';
+import { Poster, MovieCard, SampleBadge, Attribution, ChennaiTheatres, TrailerLink, formatDate, formatDateTime } from '@/components/ui';
 import { MovieActions, Countdown } from '@/components/client';
 import { Reviews } from '@/components/reviews';
 
@@ -44,27 +44,40 @@ export default async function MoviePage({ params }) {
       </div>
 
       <section id="trailer" className="mt-10" aria-label="Trailer">
-        <h2 className="font-display text-2xl">Trailer</h2>
+        <h2 className="font-display text-2xl">
+          {movie.trailerVideoType === 'Teaser' ? 'Teaser' : 'Trailer'}
+        </h2>
         {movie.trailer?.youtubeId ? (
-          <div className="mt-4 aspect-video w-full max-w-3xl overflow-hidden rounded-2xl bg-black">
-            <iframe
-              className="h-full w-full"
-              src={`https://www.youtube-nocookie.com/embed/${movie.trailer.youtubeId}`}
-              title={`${movie.title} — official trailer`}
-              loading="lazy"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
-          </div>
+          <>
+            <div className="mt-4 aspect-video w-full max-w-3xl overflow-hidden rounded-2xl bg-black">
+              <iframe
+                className="h-full w-full"
+                src={`https://www.youtube-nocookie.com/embed/${movie.trailer.youtubeId}`}
+                title={`${movie.title} — official ${(movie.trailerVideoType || 'Trailer').toLowerCase()}`}
+                loading="lazy"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+            {movie.trailer?.label && <p className="text-sm opacity-70 mt-2">{movie.trailer.label}</p>}
+          </>
         ) : (
           <div className="card mt-4 p-6 max-w-3xl text-center" role="status">
             <p className="font-display text-lg">▶ Trailer</p>
             <p className="text-sm opacity-70 mt-1">
-              {movie.trailer?.label || 'No official trailer listed yet.'}
-              {movie.sample && ' This is a labelled placeholder — no fake video is embedded.'}
+              {movie.trailer?.label || 'No official trailer listed on TMDB yet.'}
+              {movie.sample && ' This is a labelled sample title — no fake video is embedded.'}
             </p>
           </div>
         )}
+        <p className="mt-4">
+          <TrailerLink movie={movie} className="btn-primary text-sm" />
+          {movie.trailerType === 'search' && (
+            <span className="block text-xs opacity-60 mt-2">
+              Opens a YouTube search for “{movie.title} {movie.year} official trailer”.
+            </span>
+          )}
+        </p>
       </section>
 
       <div className="grid md:grid-cols-2 gap-8 mt-10">

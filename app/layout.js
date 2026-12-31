@@ -13,6 +13,7 @@ export const metadata = {
 const NAV = [
   ['/', 'Home'],
   ['/upcoming', 'Upcoming'],
+  ['/upcoming#slate-2027', '2027 Slate'],
   ['/library', 'Library'],
   ['/where-to-watch', 'Where to Watch'],
   ['/watchlist', 'My List'],

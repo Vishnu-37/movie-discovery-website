@@ -144,6 +144,50 @@ export function MovieActions({ movieId, upcoming }) {
   );
 }
 
+// Compact "Remind me" for release-slate rows. Shares one /api/auth/me
+// fetch across all instances on the page.
+let mePromise = null;
+function fetchMe() {
+  if (!mePromise) mePromise = api('/api/auth/me').catch(() => ({ user: null }));
+  return mePromise;
+}
+
+export function RemindMeButton({ movieId, movieTitle }) {
+  const [state, setState] = useState(null);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { let alive = true; fetchMe().then((s) => alive && setState(s)); return () => { alive = false; }; }, []);
+  if (!state) return <span className="text-xs opacity-60">Remind me…</span>;
+  if (!state.user) {
+    return (
+      <a href={`/login?next=${encodeURIComponent(`/movie/${movieId}`)}`}
+        className="btn-ghost !px-3 !py-1.5 text-xs"
+        aria-label={`Sign in to set a release reminder for ${movieTitle || 'this film'}`}>
+        🔔 Remind me
+      </a>
+    );
+  }
+  const reminded = state.reminders.includes(movieId);
+  const toggle = async () => {
+    try {
+      const data = await api('/api/reminders', { method: 'POST', body: JSON.stringify({ movieId }) });
+      mePromise = null;
+      setState(await fetchMe());
+      setMsg(data.added ? 'Reminder set' : 'Reminder removed');
+    } catch (e) { setMsg(e.message); }
+  };
+  return (
+    <span className="inline-flex items-center gap-2">
+      <button type="button" onClick={toggle}
+        className={`${reminded ? 'btn-primary' : 'btn-ghost'} !px-3 !py-1.5 text-xs`}
+        aria-pressed={reminded}
+        aria-label={`${reminded ? 'Remove' : 'Set'} release reminder for ${movieTitle || 'this film'}`}>
+        {reminded ? '🔔 Reminder set' : '🔔 Remind me'}
+      </button>
+      {msg && <span className="text-xs text-amber" role="status">{msg}</span>}
+    </span>
+  );
+}
+
 export function Countdown({ releaseDate }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

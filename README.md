@@ -39,6 +39,23 @@ Data-integrity rules are enforced in code, not just documented:
   catalogue, flagged `pinned`, and sorted first in Home → Trending (hero
   "Trending #1"), ahead of trending-score ranking. Sample mode has no pin
   (no fake sample version of a real film).
+- **YouTube trailer link on every film:** the movie page embeds the best
+  YouTube video TMDB lists (official Trailer → Trailer → official
+  Teaser → Teaser → Clip) with a "Watch trailer/teaser on YouTube"
+  button. Films with no TMDB video — and catalogue cards, which don't
+  make a videos call per film — link to an honestly labelled YouTube
+  search ("Find trailer on YouTube", `"<title> <year> official
+  trailer"`). Video ids are never invented; sample titles only ever get
+  the search link. `/api/movies` carries `trailerUrl`, `trailerType`
+  (`official`|`search`), `youtubeKey` and `trailerVideoType` per film.
+- **2027 Release Slate:** in live mode, announced films with 2027
+  release dates are fetched from TMDB discover (popularity order, two
+  pages ≈ 40 films, failure-tolerant) and merged into the catalogue
+  flagged `slate2027`. They appear month-by-month at
+  `/upcoming#slate-2027` (count, countdown, Remind me, trailer link),
+  linked from the nav and a Home banner, and in the Library year filter
+  (2027). In sample mode the slate derives from sample titles dated
+  2027, clearly labelled — no 2027 titles/dates are fabricated.
 
 ## Run locally
 
@@ -118,14 +135,17 @@ See `.env.example`. Summary: `TMDB_API_KEY` / `TMDB_READ_ACCESS_TOKEN`
 
 - [x] **Home** — trending, now in theatres, new on OTT, coming soon,
       latest official updates, search
-- [x] **Upcoming** — release calendar, posters, trailer links, cast/crew,
-      live countdown, "Remind me"
-- [x] **Library** — search + filters: decade, year, genre, language,
-      country, rating (local inverted search index; live mode also queries
-      TMDB search)
-- [x] **Movie page** — synopsis, cast & crew, official YouTube trailer
-      embed (TMDB videos; labelled placeholder in sample mode), sourced
-      trivia, related films, news timeline
+- [x] **Upcoming** — release calendar, posters, YouTube trailer links,
+      cast/crew, live countdown, "Remind me", plus the **2027 Release
+      Slate** (announced 2027 films from TMDB, grouped by month)
+- [x] **Library** — search + filters: decade, year (incl. 2027 slate),
+      genre, language, country, rating (local inverted search index;
+      live mode also queries TMDB search)
+- [x] **Movie page** — synopsis, cast & crew, YouTube trailer embed +
+      "Watch/Find trailer on YouTube" button on every film (official
+      TMDB video when listed, honest YouTube search otherwise; sample
+      mode search-only, no fake embeds), sourced trivia, related films,
+      news timeline
 - [x] **Where to Watch** — stream / rent / buy split for every film, plus
       Chennai theatre list + live showtime links (BookMyShow / District)
       for all movies, default
@@ -175,6 +195,8 @@ lib/
                       trending title (Irandu Vaanam)
   chennai-theatres.js Chennai theatre list attached to every movie +
                       live showtime links (BookMyShow / District)
+  trailers.js         YouTube trailer links for every film (official
+                      TMDB video or honest search fallback) + 2027 flag
   sample-data.js      labelled fictional catalogue (sample mode)
   search.js           inverted-index search + filters
   store.js            repository: PostgreSQL (DATABASE_URL) or in-memory;
@@ -212,5 +234,9 @@ Typesense, or the PostgreSQL full-text index defined in `db/schema.sql`.
   anonymous, chunked at ~450 chars/query) with per-review caching; when
   the quota is exhausted the UI says translation is unavailable instead
   of guessing.
-- Trailers embed only official YouTube videos returned by TMDB; sample mode
-  shows a labelled placeholder instead of a fake embed.
+- Trailers embed only YouTube videos returned by TMDB for that film
+  (official Trailer preferred). Every other film links to a labelled
+  YouTube search instead of a guessed video; sample mode is search-only.
+- The 2027 slate shows the ~40 most popular dated-2027 films TMDB lists
+  (two discover pages); it is not every announced 2027 film, and dates
+  can move as studios reschedule.

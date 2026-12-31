@@ -14,7 +14,9 @@ export default async function HomePage() {
   const theatres = movies.filter((m) => m.status === 'now-playing');
   const ott = movies.filter((m) => m.ottNew);
   const coming = movies.filter((m) => m.status === 'upcoming')
-    .sort((a, b) => String(a.releaseDate).localeCompare(String(b.releaseDate)));
+    .sort((a, b) => String(a.releaseDate).localeCompare(String(b.releaseDate)))
+    .slice(0, 10);
+  const slate2027 = movies.filter((m) => m.slate2027);
   const hero = trending[0];
 
   return (
@@ -59,6 +61,17 @@ export default async function HomePage() {
       <Section title="Coming soon" href="/upcoming">
         {coming.map((m) => <MovieCard key={m.id} movie={m} />)}
       </Section>
+
+      <section className="mt-10 card p-6 flex flex-wrap items-center gap-4 justify-between" aria-label="2027 release slate">
+        <div>
+          <h2 className="font-display text-2xl">🎬 2027 Release Slate</h2>
+          <p className="text-sm opacity-70 mt-1">
+            {slate2027.length} announced 2027 film{slate2027.length === 1 ? '' : 's'}
+            {dataMode() === 'sample' ? ' in the labelled sample catalogue' : ' on TMDB'}, month by month with countdowns and trailers.
+          </p>
+        </div>
+        <Link href="/upcoming#slate-2027" className="btn-primary">View the 2027 slate</Link>
+      </section>
 
       <section className="mt-12" aria-label="Latest official updates">
         <h2 className="font-display text-2xl">Latest official updates</h2>

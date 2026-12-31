@@ -25,8 +25,11 @@ export default async function LibraryPage({ searchParams }) {
       catalog = [...catalog, ...found.filter((m) => !ids.has(m.id))];
     } catch { /* local index still answers */ }
   }
-  const options = filterOptions(catalog.filter((m) => m.status !== 'upcoming'));
-  const results = searchMovies(catalog.filter((m) => m.status !== 'upcoming'), params);
+  // Released films plus the announced 2027 slate, so the year filter
+  // includes 2027 and slate films are searchable here too.
+  const pool = catalog.filter((m) => m.status !== 'upcoming' || m.slate2027);
+  const options = filterOptions(pool);
+  const results = searchMovies(pool, params);
 
   const select = (name, label, values, suffix = '') => (
     <div>
@@ -41,7 +44,7 @@ export default async function LibraryPage({ searchParams }) {
   return (
     <div className="pt-8">
       <h1 className="font-display text-3xl">Library {dataMode() === 'sample' && <SampleBadge className="align-middle ml-2" />}</h1>
-      <p className="opacity-70 mt-1">All released films — from the silent era to today. Search by title, cast or genre, then filter.</p>
+      <p className="opacity-70 mt-1">All released films — from the silent era to today — plus the announced 2027 slate. Search by title, cast or genre, then filter.</p>
 
       <form method="get" className="card p-4 mt-6 grid grid-cols-2 md:grid-cols-4 gap-3" role="search">
         <div className="col-span-2">
@@ -66,7 +69,7 @@ export default async function LibraryPage({ searchParams }) {
         </div>
       </form>
 
-      <p className="mt-6 text-sm opacity-70" role="status">{results.length} film{results.length === 1 ? '' : 's'} found</p>
+      <p className="mt-6 text-sm opacity-70" role="status">{`${results.length} film${results.length === 1 ? '' : 's'} found`}</p>
       {results.length === 0 ? (
         <div className="mt-4"><EmptyState title="No films match" body="Try a different search term or clear some filters." /></div>
       ) : (

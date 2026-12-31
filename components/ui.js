@@ -35,19 +35,51 @@ export function Poster({ movie, className = 'aspect-[2/3] w-full' }) {
   );
 }
 
+/**
+ * YouTube trailer link for a film. Official TMDB video when known
+ * ("Watch trailer on YouTube"), otherwise an honest YouTube search
+ * ("Find trailer on YouTube"). Opens in a new tab.
+ */
+export function TrailerLink({ movie, className = 'text-xs font-semibold text-amber hover:underline', compact = false }) {
+  if (!movie.trailerUrl) return null;
+  const official = movie.trailerType === 'official';
+  const kind = (movie.trailerVideoType || 'Trailer').toLowerCase();
+  const label = compact
+    ? '▶ Trailer'
+    : official
+      ? `▶ Watch ${kind} on YouTube`
+      : '▶ Find trailer on YouTube';
+  return (
+    <a
+      href={movie.trailerUrl}
+      target="_blank"
+      rel="noreferrer"
+      className={className}
+      aria-label={official
+        ? `Watch the ${kind} for ${movie.title} on YouTube`
+        : `Find a trailer for ${movie.title} on YouTube (search)`}
+    >
+      {label}
+    </a>
+  );
+}
+
 export function MovieCard({ movie }) {
   return (
-    <Link href={`/movie/${movie.id}`} className="group block shrink-0 w-36 sm:w-44" aria-label={`${movie.title} (${movie.year})`}>
-      <Poster movie={movie} />
-      <div className="mt-2">
-        <p className="font-semibold text-sm leading-tight group-hover:text-amber">{movie.title}</p>
-        <p className="text-xs opacity-70 mt-0.5">
-          {movie.year} · {movie.language}
-          {movie.rating != null && <> · ★ {movie.rating.toFixed(1)}</>}
-        </p>
-        {movie.sample && <SampleBadge className="mt-1.5" />}
-      </div>
-    </Link>
+    <div className="group shrink-0 w-36 sm:w-44">
+      <Link href={`/movie/${movie.id}`} className="block" aria-label={`${movie.title} (${movie.year})`}>
+        <Poster movie={movie} />
+        <div className="mt-2">
+          <p className="font-semibold text-sm leading-tight group-hover:text-amber">{movie.title}</p>
+          <p className="text-xs opacity-70 mt-0.5">
+            {movie.year} · {movie.language}
+            {movie.rating != null && <> · ★ {movie.rating.toFixed(1)}</>}
+          </p>
+          {movie.sample && <SampleBadge className="mt-1.5" />}
+        </div>
+      </Link>
+      <p className="mt-1"><TrailerLink movie={movie} compact /></p>
+    </div>
   );
 }
 

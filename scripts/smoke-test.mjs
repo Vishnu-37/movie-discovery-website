@@ -4,6 +4,7 @@
 import { spawn } from 'child_process';
 import crypto from 'crypto';
 import { detectLanguage, chunkText } from '../lib/translate.js';
+import { pickBestVideo, youtubeSearchUrl, withTrailer } from '../lib/trailers.js';
 
 const PORT = 3107;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -94,8 +95,54 @@ try {
       m.cinemas.every((c) => c.city === 'Chennai' && c.name && c.area &&
         !('shows' in c) && !('sample' in c) && !('bookingUrl' in c))));
 
+  // YouTube trailer links for all films
+  check('trailer ranking: official Trailer > Trailer > official Teaser > Teaser > Clip',
+    pickBestVideo([
+      { site: 'YouTube', type: 'Clip', official: true, key: 'clip' },
+      { site: 'YouTube', type: 'Teaser', official: true, key: 'teaser' },
+      { site: 'YouTube', type: 'Trailer', official: false, key: 'trailer' },
+      { site: 'YouTube', type: 'Trailer', official: true, key: 'official-trailer' },
+      { site: 'Vimeo', type: 'Trailer', official: true, key: 'vimeo' },
+    ])?.key === 'official-trailer' &&
+    pickBestVideo([{ site: 'YouTube', type: 'Teaser', official: false, key: 't' }])?.key === 't' &&
+    pickBestVideo([]) === null && pickBestVideo([{ site: 'Vimeo', type: 'Trailer', key: 'v' }]) === null);
+  check('youtube search fallback format (encoded title+year, no invented id)',
+    youtubeSearchUrl('Velvet City', 2024) ===
+      'https://www.youtube.com/results?search_query=Velvet%20City%202024%20official%20trailer' &&
+    withTrailer({ title: 'X', year: 2027, trailer: { youtubeId: null } }).trailerType === 'search' &&
+    withTrailer({ title: 'X', year: 2027, trailer: { youtubeId: 'abc123' } }).trailerUrl ===
+      'https://www.youtube.com/watch?v=abc123');
+  check('catalog API: every movie has a YouTube trailerUrl (search fallback in sample mode)',
+    moviesApi.json.movies.every((m) =>
+      typeof m.trailerUrl === 'string' && m.trailerUrl.startsWith('https://www.youtube.com/') &&
+      m.trailerType === 'search' && m.youtubeKey === null &&
+      m.trailerUrl.includes('search_query=') && m.trailerUrl.includes('official%20trailer')));
+  check('movie page: Find trailer on YouTube search link, no fake embed',
+    movie.text.includes('Find trailer on YouTube') &&
+    movie.text.includes('https://www.youtube.com/results?search_query=Velvet%20City%202024%20official%20trailer') &&
+    !movie.text.includes('youtube.com/watch?v='));
+  check('home cards: trailer links + 2027 slate banner',
+    home.text.includes('▶ Trailer') && home.text.includes('youtube.com/results?search_query=') &&
+    home.text.includes('2027 Release Slate') && home.text.includes('/upcoming#slate-2027'));
+
   const upcoming = await req('/upcoming');
   check('upcoming: countdown + remind me', upcoming.status === 200 && upcoming.text.includes('to go') && upcoming.text.includes('Sample data'));
+  const slateCount = moviesApi.json.movies.filter((m) => m.slate2027).length;
+  check('upcoming: 2027 slate section with announced count matching catalog',
+    upcoming.text.includes('id="slate-2027"') &&
+    upcoming.text.includes('2027 Release Slate — announced films') &&
+    upcoming.text.includes(`${slateCount} announced 2027 film`));
+  check('upcoming slate: month groups + trailer + remind (or honest empty state)',
+    slateCount === 0
+      ? upcoming.text.includes('No announced 2027 films yet')
+      : /(January|February|March|April|May|June|July|August|September|October|November|December) 2027/.test(upcoming.text) &&
+        upcoming.text.includes('▶ Trailer') && upcoming.text.includes('Remind me') &&
+        moviesApi.json.movies.filter((m) => m.slate2027).every((m) => upcoming.text.includes(m.title)));
+  const library2027 = await req('/library?year=2027');
+  check('library: 2027 year filter includes slate films only',
+    library2027.status === 200 &&
+    (slateCount === 0 || library2027.text.includes(`${slateCount} film`)) &&
+    (slateCount === 0 || library.text.includes('value="2027"')));
 
   const where = await req('/where-to-watch');
   check('where-to-watch: India default + stream/rent/buy', where.status === 200 && where.text.includes('India') && where.text.includes('stream'));
