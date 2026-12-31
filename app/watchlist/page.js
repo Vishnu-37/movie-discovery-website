@@ -18,8 +18,8 @@ export default async function WatchlistPage() {
     return (
       <div className="pt-10 max-w-lg mx-auto text-center">
         <h1 className="font-display text-3xl">My List</h1>
-        <p className="opacity-70 mt-2">Log in to see your watchlist, ratings, reminders and alerts.</p>
-        <Link href="/login" className="btn-primary mt-5 inline-flex">Log in (demo pre-filled)</Link>
+        <p className="opacity-70 mt-2">Sign in to see your watchlist, ratings, reminders and alerts.</p>
+        <Link href="/login?next=/watchlist" className="btn-primary mt-5 inline-flex">Sign in</Link>
       </div>
     );
   }
@@ -36,7 +36,7 @@ export default async function WatchlistPage() {
     <div className="pt-8">
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="font-display text-3xl">My List</h1>
-        <span className="text-sm opacity-70">{user.name} · {user.email} · {user.role}</span>
+        <span className="text-sm opacity-70">{user.name} · {user.email}</span>
         <span className="ml-auto"><LogoutButton /></span>
       </div>
 

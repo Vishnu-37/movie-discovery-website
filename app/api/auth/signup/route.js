@@ -4,8 +4,12 @@ export const dynamic = 'force-dynamic';
 export async function POST(req) {
   await loadState();
   const { name, email, password } = await req.json().catch(() => ({}));
-  if (!name || !email || !password || password.length < 6) {
-    return NextResponse.json({ error: 'Name, email and a password of 6+ characters are required.' }, { status: 400 });
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
+  if (!name?.trim() || !emailOk || !password || password.length < 8) {
+    return NextResponse.json(
+      { error: 'Please enter your name, a valid email and a password of at least 8 characters.' },
+      { status: 400 }
+    );
   }
   const { user, error } = createUser(name, email, password);
   if (error) return NextResponse.json({ error }, { status: 409 });

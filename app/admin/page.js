@@ -16,9 +16,15 @@ export default async function AdminPage() {
   if (!user || user.role !== 'admin') {
     return (
       <div className="pt-10 max-w-lg mx-auto text-center">
-        <h1 className="font-display text-3xl">Admin panel</h1>
-        <p className="opacity-70 mt-2">Admin access required. The demo account has admin rights.</p>
-        <Link href="/login" className="btn-primary mt-5 inline-flex">Log in as demo admin</Link>
+        <h1 className="font-display text-3xl">This area isn&apos;t available</h1>
+        <p className="opacity-70 mt-2">
+          {user
+            ? 'Your account does not have access to this area.'
+            : 'Please sign in to continue.'}
+        </p>
+        {!user && (
+          <Link href="/login?next=/admin" className="btn-primary mt-5 inline-flex">Sign in</Link>
+        )}
       </div>
     );
   }

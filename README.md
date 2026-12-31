@@ -52,8 +52,18 @@ npm start          # http://localhost:3000 (binds 0.0.0.0, respects $PORT)
 npm run dev
 ```
 
-**Demo account (admin):** `demo@moviediscovery.in` / `demo1234`
-(pre-filled on the login page).
+**Accounts:** create your own account at `/login` (Sign in / Create
+account — nothing is pre-filled, and there is no demo account).
+
+**Admin (visible only to the site owner):** the only admin is configured
+server-side with env vars — `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`
+(generate with `node scripts/hash-password.mjs`) and optional
+`ADMIN_NAME`. On startup that account is created/updated as admin;
+every other account is a normal user, signup can never create an admin,
+and the old seeded demo admin is deleted (with its sessions) from any
+persisted state on load. Without the env vars there is no admin at all:
+the Admin link only appears in the account menu for the admin, and
+`/admin` + the admin API refuse everyone else.
 
 **Tests** (boots the production server, exercises pages + APIs):
 
@@ -79,6 +89,9 @@ npm run build && npm run smoke
      from sample catalogue to real TMDB data. Get a free key at
      <https://www.themoviedb.org/settings/api>.
    - `CRON_SECRET` — a long random string protecting the refresh jobs.
+   - `ADMIN_EMAIL` + `ADMIN_PASSWORD_HASH` (+ optional `ADMIN_NAME`) —
+     your admin account (see above). Generate the hash locally with
+     `node scripts/hash-password.mjs`; never commit it.
 5. **Generate a public domain:** service → Settings → Networking →
    **Generate Domain**. That URL is the live site.
 6. **Scheduled jobs:** add a second Railway service from the same repo (or
@@ -98,7 +111,8 @@ npm run build && npm run smoke
 
 See `.env.example`. Summary: `TMDB_API_KEY` / `TMDB_READ_ACCESS_TOKEN`
 (server-side), `DATABASE_URL` (optional PostgreSQL), `CRON_SECRET`
-(job endpoints), `SHOWTIMES_API_KEY` (unused placeholder; live showtimes link out to BookMyShow/District).
+(job endpoints), `ADMIN_EMAIL` / `ADMIN_PASSWORD_HASH` / `ADMIN_NAME`
+(admin bootstrap), `SHOWTIMES_API_KEY` (unused placeholder; live showtimes link out to BookMyShow/District).
 
 ## Features (spec checklist)
 
@@ -116,10 +130,25 @@ See `.env.example`. Summary: `TMDB_API_KEY` / `TMDB_READ_ACCESS_TOKEN`
       Chennai theatre list + live showtime links (BookMyShow / District)
       for all movies, default
       country **India**, country selector, TMDB/JustWatch attribution
-- [x] **User features** — sign up / log in (scrypt-hashed passwords,
-      httpOnly session cookie), watchlist, star ratings, trailer + OTT
-      alerts, release reminders
-- [x] **Admin panel** — edit trivia (source required), verify news, fix
+- [x] **Accounts** — professional sign-in / create-account page at
+      `/login` (tabs, show/hide password, confirm password, inline
+      validation, loading/error/success states; scrypt-hashed passwords,
+      httpOnly session cookie), header account menu, watchlist, star
+      ratings, trailer + OTT alerts, release reminders. No demo account.
+- [x] **Reviews** — under every film: star rating + limitless-word
+      review, caption add-ons (preset chips incl. "Spoiler ahead" plus
+      your own captions), spoiler reviews hidden behind tap-to-reveal,
+      average rating + count, one editable review per user per film,
+      delete your own (admin can delete any)
+- [x] **Review translation** — translate any review to English,
+      தமிழ் (Tamil), తెలుగు (Telugu) or हिन्दी (Hindi) with
+      show-original toggle; server-side via MyMemory's free no-key API
+      (chunked for long reviews, cached per review+language; free-tier
+      limits apply and failures show an honest "unavailable" message —
+      translations are never faked)
+- [x] **Admin panel (owner only)** — bootstrapped from
+      `ADMIN_EMAIL`/`ADMIN_PASSWORD_HASH` env vars, invisible to
+      everyone else; edit trivia (source required), verify news, fix
       wrong data; edits persist via API and reflect on movie pages
 - [x] **Updates** — protected refresh jobs (news / availability), live
       in-place refresh of open pages, "Last updated" indicator
@@ -137,8 +166,8 @@ app/                  Next.js App Router pages + API route handlers
   movie/[id]/         Movie detail
   api/                auth, watchlist, ratings, alerts, reminders, admin,
                       search, movies, updates, health, jobs/*
-components/           ui.js (server-safe), client.js / where-watch.js /
-                      admin.js (interactive islands)
+components/           ui.js (server-safe), client.js / auth.js /
+                      reviews.js / where-watch.js / admin.js (islands)
 lib/
   catalog.js          single data entry point: TMDB live vs sample, admin
                       overrides applied
@@ -148,7 +177,9 @@ lib/
                       live showtime links (BookMyShow / District)
   sample-data.js      labelled fictional catalogue (sample mode)
   search.js           inverted-index search + filters
-  store.js            repository: PostgreSQL (DATABASE_URL) or in-memory
+  store.js            repository: PostgreSQL (DATABASE_URL) or in-memory;
+                      admin env bootstrap + legacy demo removal
+  translate.js        MyMemory translation (detect/chunk), server-side
 db/schema.sql         PostgreSQL schema (users, watchlist, ratings, alerts,
                       trivia, news, corrections, movie cache + FTS index)
 scripts/smoke-test.mjs
@@ -177,5 +208,9 @@ Typesense, or the PostgreSQL full-text index defined in `db/schema.sql`.
   fully smoke-tested.
 - **Alerts/reminders** are stored and shown in-app; email/push delivery is
   not wired yet.
+- **Review translation** uses MyMemory's free tier (~5,000 chars/day
+  anonymous, chunked at ~450 chars/query) with per-review caching; when
+  the quota is exhausted the UI says translation is unavailable instead
+  of guessing.
 - Trailers embed only official YouTube videos returned by TMDB; sample mode
   shows a labelled placeholder instead of a fake embed.

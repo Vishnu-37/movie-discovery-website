@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { getMovie, getRelated } from '@/lib/catalog';
 import { Poster, MovieCard, SampleBadge, Attribution, ChennaiTheatres, formatDate, formatDateTime } from '@/components/ui';
 import { MovieActions, Countdown } from '@/components/client';
+import { Reviews } from '@/components/reviews';
 
 export const dynamic = 'force-dynamic';
 
@@ -107,6 +108,8 @@ export default async function MoviePage({ params }) {
         <h2 className="font-display text-2xl">Chennai theatres &amp; live showtimes</h2>
         <ChennaiTheatres movie={movie} />
       </section>
+
+      <Reviews movieId={movie.id} movieTitle={movie.title} />
 
       <section className="mt-10" aria-label="Trivia">
         <h2 className="font-display text-2xl">Trivia</h2>

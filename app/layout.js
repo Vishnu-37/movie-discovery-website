@@ -1,6 +1,7 @@
 import './globals.css';
 import Link from 'next/link';
 import { ThemeToggle, LiveUpdates } from '@/components/client';
+import { AccountMenu } from '@/components/auth';
 import { Attribution, SampleBadge } from '@/components/ui';
 import { dataMode } from '@/lib/catalog';
 
@@ -15,7 +16,6 @@ const NAV = [
   ['/library', 'Library'],
   ['/where-to-watch', 'Where to Watch'],
   ['/watchlist', 'My List'],
-  ['/admin', 'Admin'],
 ];
 
 export default function RootLayout({ children }) {
@@ -37,8 +37,9 @@ export default function RootLayout({ children }) {
               ))}
             </nav>
             <div className="ml-auto flex items-center gap-3">
-              <LiveUpdates />
+              <span className="hidden lg:inline"><LiveUpdates /></span>
               <ThemeToggle />
+              <AccountMenu />
             </div>
           </div>
           {sample && (

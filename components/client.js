@@ -87,8 +87,8 @@ export function MovieActions({ movieId, upcoming }) {
   if (!state.user) {
     return (
       <div className="flex flex-wrap gap-3 items-center">
-        <a href="/login" className="btn-primary">Log in to save & rate</a>
-        <span className="text-sm opacity-70">Demo account is pre-filled on the login page.</span>
+        <a href={`/login?next=${encodeURIComponent(`/movie/${movieId}`)}`} className="btn-primary">Sign in to save &amp; rate</a>
+        <span className="text-sm opacity-70">Watchlist, ratings, reviews and alerts.</span>
       </div>
     );
   }
@@ -156,50 +156,6 @@ export function Countdown({ releaseDate }) {
   const days = Math.floor(diff / 86400000);
   const hours = Math.floor((diff % 86400000) / 3600000);
   return <span>{days}d {hours}h to go</span>;
-}
-
-export function AuthForm() {
-  const [mode, setMode] = useState('login');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('demo@moviediscovery.in');
-  const [password, setPassword] = useState('demo1234');
-  const [error, setError] = useState('');
-  const router = useRouter();
-  const submit = async (e) => {
-    e.preventDefault();
-    setError('');
-    try {
-      await api(mode === 'login' ? '/api/auth/login' : '/api/auth/signup', {
-        method: 'POST',
-        body: JSON.stringify({ name, email, password }),
-      });
-      router.push('/watchlist');
-      router.refresh();
-    } catch (err) { setError(err.message); }
-  };
-  return (
-    <form onSubmit={submit} className="card p-6 space-y-4 max-w-md mx-auto">
-      <div className="flex gap-2" role="tablist" aria-label="Account">
-        {['login', 'signup'].map((m) => (
-          <button key={m} type="button" role="tab" aria-selected={mode === m}
-            className={mode === m ? 'btn-primary flex-1' : 'btn-ghost flex-1'} onClick={() => setMode(m)}>
-            {m === 'login' ? 'Log in' : 'Sign up'}
-          </button>
-        ))}
-      </div>
-      {mode === 'signup' && (
-        <div><label className="label" htmlFor="name">Name</label>
-          <input id="name" className="input" value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" /></div>
-      )}
-      <div><label className="label" htmlFor="email">Email</label>
-        <input id="email" type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></div>
-      <div><label className="label" htmlFor="password">Password</label>
-        <input id="password" type="password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></div>
-      {error && <p className="text-sm text-red-500" role="alert">{error}</p>}
-      <button type="submit" className="btn-primary w-full">{mode === 'login' ? 'Log in' : 'Create account'}</button>
-      <p className="text-xs opacity-60">Demo account (admin): demo@moviediscovery.in / demo1234 — pre-filled above.</p>
-    </form>
-  );
 }
 
 export function LogoutButton() {

@@ -2,6 +2,8 @@
 // exercises pages + APIs end to end in sample mode.
 // Usage: node scripts/smoke-test.mjs
 import { spawn } from 'child_process';
+import crypto from 'crypto';
+import { detectLanguage, chunkText } from '../lib/translate.js';
 
 const PORT = 3107;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -22,8 +24,15 @@ async function req(path, options = {}) {
   return { status: res.status, text, json, headers: res.headers };
 }
 
+const ADMIN_EMAIL = 'owner@example.com';
+const ADMIN_PASSWORD = 'owner-password-123';
+const ADMIN_PASSWORD_HASH = `smoke-salt:${crypto.scryptSync(ADMIN_PASSWORD, 'smoke-salt', 64).toString('hex')}`;
 const server = spawn('npx', ['next', 'start', '-p', String(PORT), '-H', '127.0.0.1'], {
-  env: { ...process.env, PORT: String(PORT), CRON_SECRET },
+  env: {
+    ...process.env, PORT: String(PORT), CRON_SECRET,
+    ADMIN_EMAIL, ADMIN_PASSWORD_HASH, ADMIN_NAME: 'Site Owner',
+    TMDB_API_KEY: '', TMDB_READ_ACCESS_TOKEN: '', DATABASE_URL: '',
+  },
   stdio: 'ignore',
   detached: true,
 });
@@ -96,12 +105,22 @@ try {
     where.text.includes('Check live showtimes on BookMyShow (Chennai)') &&
     where.text.includes('Check live showtimes on District'));
 
-  // Auth + user features
-  const badLogin = await req('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'demo@moviediscovery.in', password: 'wrong' }) });
+  // Login page: professional, nothing pre-filled, no demo credentials
+  const loginPage = await req('/login');
+  check('login page: no demo credentials anywhere',
+    loginPage.status === 200 && !loginPage.text.includes('demo1234') &&
+    !loginPage.text.includes('demo@moviediscovery.in') && !/demo/i.test(loginPage.text));
+  check('home: no Admin nav for signed-out visitors', !home.text.includes('>Admin<'));
+
+  // Auth: demo admin is gone, signup creates a normal user
+  const demoLogin = await req('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'demo@moviediscovery.in', password: 'demo1234' }) });
+  check('legacy demo login rejected (not admin, not a user)', demoLogin.status === 401);
+  const badLogin = await req('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'reviewer@example.com', password: 'wrong-password' }) });
   check('wrong password rejected', badLogin.status === 401);
-  const login = await req('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'demo@moviediscovery.in', password: 'demo1234' }) });
-  const cookie = (login.headers.get('set-cookie') || '').split(';')[0];
-  check('demo login + session cookie', login.status === 200 && cookie.startsWith('mdw_session='));
+  const signup = await req('/api/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Test Reviewer', email: 'reviewer@example.com', password: 'reviewer-password' }) });
+  const cookie = (signup.headers.get('set-cookie') || '').split(';')[0];
+  check('signup + session cookie, role is user (never admin)',
+    signup.status === 201 && cookie.startsWith('mdw_session=') && signup.json?.user?.role === 'user');
   const auth = { 'Content-Type': 'application/json', Cookie: cookie };
 
   const wl = await req('/api/watchlist', { method: 'POST', headers: auth, body: JSON.stringify({ movieId: 'velvet-city' }) });
@@ -113,23 +132,95 @@ try {
   const reminder = await req('/api/reminders', { method: 'POST', headers: auth, body: JSON.stringify({ movieId: 'the-ninth-gatekeeper' }) });
   check('release reminder set', reminder.json?.added === true);
   const me = await req('/api/auth/me', { headers: { Cookie: cookie } });
-  check('me reflects watchlist/ratings/alerts/reminders',
+  check('me reflects watchlist/ratings/alerts/reminders, no password hash',
     me.json?.watchlist?.includes('velvet-city') && me.json?.ratings?.['velvet-city'] === 5 &&
-    me.json?.alerts?.length === 1 && me.json?.reminders?.length === 1);
+    me.json?.alerts?.length === 1 && me.json?.reminders?.length === 1 &&
+    !JSON.stringify(me.json).includes('passwordHash'));
   const watchlistPage = await req('/watchlist', { headers: { Cookie: cookie } });
   check('watchlist page shows saved film', watchlistPage.status === 200 && watchlistPage.text.includes('Velvet City'));
 
-  // Admin
-  const adminPage = await req('/admin', { headers: { Cookie: cookie } });
-  check('admin page for demo admin', adminPage.status === 200 && adminPage.text.includes('Verify news'));
-  const trivia = await req('/api/admin', { method: 'POST', headers: auth, body: JSON.stringify({ action: 'set-trivia', movieId: 'velvet-city', trivia: [{ text: 'Smoke-test trivia with source.', source: 'Smoke Test Source', sourceUrl: 'https://example.com/source' }] }) });
+  // Admin visible only to the env-configured owner
+  const adminSignedOut = await req('/admin');
+  check('admin page blocked signed-out (no controls leaked)',
+    adminSignedOut.status === 200 && !adminSignedOut.text.includes('Verify news') &&
+    adminSignedOut.text.includes('isn'));
+  const adminApiSignedOut = await req('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'verify-news', newsId: 'x', verified: true }) });
+  check('admin API 403 signed-out', adminApiSignedOut.status === 403);
+  const adminAsUser = await req('/admin', { headers: { Cookie: cookie } });
+  check('admin page blocked for normal user', !adminAsUser.text.includes('Verify news'));
+  const adminApiAsUser = await req('/api/admin', { method: 'POST', headers: auth, body: JSON.stringify({ action: 'verify-news', newsId: 'x', verified: true }) });
+  check('admin API 403 for normal user', adminApiAsUser.status === 403);
+  const adminLogin = await req('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD }) });
+  const adminCookie = (adminLogin.headers.get('set-cookie') || '').split(';')[0];
+  check('env-bootstrapped admin can sign in with admin role',
+    adminLogin.status === 200 && adminLogin.json?.user?.role === 'admin' && adminCookie.startsWith('mdw_session='));
+  const adminAuth = { 'Content-Type': 'application/json', Cookie: adminCookie };
+  const adminPage = await req('/admin', { headers: { Cookie: adminCookie } });
+  check('admin page for owner', adminPage.status === 200 && adminPage.text.includes('Verify news'));
+  const trivia = await req('/api/admin', { method: 'POST', headers: adminAuth, body: JSON.stringify({ action: 'set-trivia', movieId: 'velvet-city', trivia: [{ text: 'Smoke-test trivia with source.', source: 'Smoke Test Source', sourceUrl: 'https://example.com/source' }] }) });
   check('admin trivia edit saved', trivia.json?.ok === true);
   const movieAfter = await req('/movie/velvet-city');
   check('admin trivia reflects on movie page', movieAfter.text.includes('Smoke-test trivia with source.'));
-  const unsourced = await req('/api/admin', { method: 'POST', headers: auth, body: JSON.stringify({ action: 'set-trivia', movieId: 'velvet-city', trivia: [{ text: 'No source here.' }] }) });
+  check('movie page has Reviews section', movieAfter.text.includes('Reviews'));
+  const unsourced = await req('/api/admin', { method: 'POST', headers: adminAuth, body: JSON.stringify({ action: 'set-trivia', movieId: 'velvet-city', trivia: [{ text: 'No source here.' }] }) });
   check('unsourced trivia rejected', unsourced.status === 400);
-  const verify = await req('/api/admin', { method: 'POST', headers: auth, body: JSON.stringify({ action: 'verify-news', newsId: 'feed-the-silent-reel', verified: true }) });
+  const verify = await req('/api/admin', { method: 'POST', headers: adminAuth, body: JSON.stringify({ action: 'verify-news', newsId: 'feed-the-silent-reel', verified: true }) });
   check('admin news verification saved', verify.json?.ok === true);
+
+  // Reviews under the film
+  const reviewAnon = await req('/api/movies/velvet-city/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating: 5, text: 'Anonymous review' }) });
+  check('review create requires sign-in', reviewAnon.status === 401);
+  const longText = `A sweeping, gorgeous film. ${'The second half is unforgettable and the music stays with you. '.repeat(40)}`;
+  const created = await req('/api/movies/velvet-city/reviews', { method: 'POST', headers: auth, body: JSON.stringify({ rating: 5, text: longText, captions: ['Spoiler ahead', 'Must watch', 'My custom caption'] }) });
+  check('review created: limitless text, captions incl. spoiler + custom',
+    created.status === 201 && created.json?.count === 1 && created.json?.average === 5 &&
+    created.json.reviews[0].captions.includes('Spoiler ahead') &&
+    created.json.reviews[0].captions.includes('My custom caption') &&
+    created.json.reviews[0].text.length > 2000 && created.json.reviews[0].isMine === true);
+  check('public reviews expose no emails or password hashes',
+    !JSON.stringify(created.json).includes('@example.com') &&
+    !JSON.stringify(created.json).includes('passwordHash'));
+  const duplicate = await req('/api/movies/velvet-city/reviews', { method: 'POST', headers: auth, body: JSON.stringify({ rating: 1, text: 'Second review' }) });
+  check('one review per user per film (second create 409)', duplicate.status === 409);
+  const edited = await req('/api/movies/velvet-city/reviews', { method: 'PUT', headers: auth, body: JSON.stringify({ rating: 4, text: 'Edited: still great, slightly long.', captions: ['Great music'] }) });
+  check('edit own review updates rating/text/captions',
+    edited.json?.average === 4 && edited.json.reviews[0].text.includes('Edited:') &&
+    edited.json.reviews[0].captions.join() === 'Great music');
+  const signup2 = await req('/api/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Second Viewer', email: 'second@example.com', password: 'second-password' }) });
+  const cookie2 = (signup2.headers.get('set-cookie') || '').split(';')[0];
+  const auth2 = { 'Content-Type': 'application/json', Cookie: cookie2 };
+  const created2 = await req('/api/movies/velvet-city/reviews', { method: 'POST', headers: auth2, body: JSON.stringify({ rating: 2, text: 'Not for me, too slow.', captions: ['Slow burn'] }) });
+  check('second review: average + count update', created2.json?.count === 2 && created2.json?.average === 3);
+  const myReviewId = created2.json.reviews.find((r) => !r.isMine).id;
+  const deleteOthers = await req(`/api/movies/velvet-city/reviews?reviewId=${myReviewId}`, { method: 'DELETE', headers: auth2 });
+  check('cannot delete another user review', deleteOthers.status === 403);
+  const secondReviewId = created2.json.reviews.find((r) => r.isMine).id;
+  const adminDelete = await req(`/api/movies/velvet-city/reviews?reviewId=${secondReviewId}`, { method: 'DELETE', headers: adminAuth });
+  check('admin can delete any review', adminDelete.json?.count === 1);
+  const deleteOwn = await req(`/api/movies/velvet-city/reviews?reviewId=${myReviewId}`, { method: 'DELETE', headers: auth });
+  check('delete own review', deleteOwn.json?.count === 0 && deleteOwn.json?.average === null);
+  const badRating = await req('/api/movies/velvet-city/reviews', { method: 'POST', headers: auth, body: JSON.stringify({ rating: 9, text: 'Bad rating' }) });
+  check('review rating validated 1-5', badRating.status === 400);
+
+  // Translation: offline logic + endpoint (no live-provider dependence)
+  check('detect language by script (ta/te/hi/en)',
+    detectLanguage('இந்த படம் அருமை') === 'ta' && detectLanguage('ఈ సినిమా బాగుంది') === 'te' &&
+    detectLanguage('यह फिल्म अच्छी है') === 'hi' && detectLanguage('A great film') === 'en');
+  const chunks = chunkText('Sentence one is here. '.repeat(120), 450);
+  check('long text chunked within provider limit', chunks.length > 1 && chunks.every((c) => c.length <= 452));
+  const tamilReview = await req('/api/movies/velvet-city/reviews', { method: 'POST', headers: auth, body: JSON.stringify({ rating: 5, text: 'இந்த படம் மிகவும் அருமையாக இருந்தது, இசை சூப்பர்!', captions: ['Must watch'] }) });
+  const tamilId = tamilReview.json.reviews[0].id;
+  const sameLang = await req('/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ movieId: 'velvet-city', reviewId: tamilId, target: 'ta' }) });
+  check('translate to same language returns original (no provider call)',
+    sameLang.status === 200 && sameLang.json?.source === 'ta' && sameLang.json?.text.includes('அருமையாக'));
+  const sameLangCached = await req('/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ movieId: 'velvet-city', reviewId: tamilId, target: 'ta' }) });
+  check('translation cached per review+language', sameLangCached.json?.cached === true);
+  const toEnglish = await req('/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ movieId: 'velvet-city', reviewId: tamilId, target: 'en' }) });
+  check('translate ta->en: real translation or clean provider error (never faked)',
+    (toEnglish.status === 200 && Boolean(toEnglish.json?.text)) ||
+    (toEnglish.status === 502 && /unavailable/i.test(toEnglish.json?.error || '')));
+  const badLang = await req('/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ movieId: 'velvet-city', reviewId: tamilId, target: 'fr' }) });
+  check('unsupported translation language rejected', badLang.status === 400);
 
   // Jobs + live updates
   const jobNoAuth = await req('/api/jobs/refresh-news', { method: 'POST' });
