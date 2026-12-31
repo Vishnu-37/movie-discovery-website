@@ -1,5 +1,8 @@
 import { Suspense } from 'react';
 import { AuthForm } from '@/components/auth';
+import { googleConfigured } from '@/lib/store';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata = { title: 'Sign in — Movie Discovery' };
 
@@ -13,7 +16,7 @@ export default function LoginPage() {
         Your watchlist, reviews, ratings, reminders and trailer / OTT alerts.
       </p>
       <Suspense fallback={<p className="text-center text-sm opacity-60">Loading…</p>}>
-        <AuthForm />
+        <AuthForm googleEnabled={googleConfigured()} />
       </Suspense>
     </div>
   );

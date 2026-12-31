@@ -5,6 +5,10 @@ import { spawn } from 'child_process';
 import crypto from 'crypto';
 import { detectLanguage, chunkText } from '../lib/translate.js';
 import { pickBestVideo, youtubeSearchUrl, withTrailer } from '../lib/trailers.js';
+import {
+  store, createUser, createPasswordReset, resetPasswordWithToken,
+  authenticate, findOrCreateGoogleUser, googleConfigured,
+} from '../lib/store.js';
 
 const PORT = 3107;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -32,6 +36,7 @@ const server = spawn('npx', ['next', 'start', '-p', String(PORT), '-H', '127.0.0
   env: {
     ...process.env, PORT: String(PORT), CRON_SECRET,
     ADMIN_EMAIL, ADMIN_PASSWORD_HASH, ADMIN_NAME: 'Site Owner',
+    GOOGLE_CLIENT_ID: 'smoke-google-client-id', GOOGLE_CLIENT_SECRET: 'smoke-google-secret',
     TMDB_API_KEY: '', TMDB_READ_ACCESS_TOKEN: '', DATABASE_URL: '',
   },
   stdio: 'ignore',
@@ -158,6 +163,102 @@ try {
     loginPage.status === 200 && !loginPage.text.includes('demo1234') &&
     !loginPage.text.includes('demo@moviediscovery.in') && !/demo/i.test(loginPage.text));
   check('home: no Admin nav for signed-out visitors', !home.text.includes('>Admin<'));
+  check('login page: Forgot password? link + Continue with Google (env configured)',
+    loginPage.text.includes('Forgot password?') && loginPage.text.includes('/forgot-password') &&
+    loginPage.text.includes('Continue with Google') && loginPage.text.includes('/api/auth/google'));
+  const forgotPage = await req('/forgot-password');
+  check('forgot-password page renders email form',
+    forgotPage.status === 200 && forgotPage.text.includes('Forgot your password?') &&
+    forgotPage.text.includes('Send reset link'));
+  const resetNoToken = await req('/reset-password');
+  const resetWithToken = await req('/reset-password?token=smoke-token');
+  check('reset-password page: missing-token state + new-password form',
+    resetNoToken.text.includes('Reset link missing') &&
+    resetWithToken.text.includes('Choose a new password') &&
+    resetWithToken.text.includes('Confirm new password'));
+
+  // Google OAuth start/callback (dummy creds; flow not completed)
+  const googleStart = await req('/api/auth/google?next=/watchlist', { redirect: 'manual' });
+  const googleLocation = googleStart.headers.get('location') || '';
+  const googleParams = new URL(googleLocation).searchParams;
+  check('google start: redirects to accounts.google.com with exact redirect_uri + state cookie',
+    [302, 303, 307, 308].includes(googleStart.status) &&
+    googleLocation.startsWith('https://accounts.google.com/o/oauth2/v2/auth?') &&
+    googleParams.get('client_id') === 'smoke-google-client-id' &&
+    googleParams.get('redirect_uri') === `${BASE}/api/auth/google/callback` &&
+    googleParams.get('scope') === 'openid email profile' &&
+    Boolean(googleParams.get('state')) &&
+    (googleStart.headers.get('set-cookie') || '').includes('mdw_google_state='));
+  const googleBadState = await req('/api/auth/google/callback?code=x&state=wrong', { redirect: 'manual' });
+  check('google callback rejects bad state -> /login?error=google',
+    [302, 303, 307, 308].includes(googleBadState.status) &&
+    (googleBadState.headers.get('location') || '').includes('/login?error=google'));
+  const googleEvilNext = await req('/api/auth/google?next=https://evil.example.com', { redirect: 'manual' });
+  check('google start: external next not honoured (state cookie only, safe next stored)',
+    !(googleEvilNext.headers.get('set-cookie') || '').includes('evil.example.com'));
+
+  // Google button hidden when env not configured (second instance, no creds)
+  const server2 = spawn('npx', ['next', 'start', '-p', '3108', '-H', '127.0.0.1'], {
+    env: { ...process.env, PORT: '3108', GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' },
+    stdio: 'ignore', detached: true,
+  });
+  try {
+    let login2 = null;
+    for (let i = 0; i < 30; i += 1) {
+      try {
+        const r = await fetch('http://127.0.0.1:3108/login');
+        if (r.status === 200) { login2 = await r.text(); break; }
+      } catch { /* not up yet */ }
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    const start2 = await fetch('http://127.0.0.1:3108/api/auth/google', { redirect: 'manual' });
+    check('google button hidden + start disabled without env',
+      Boolean(login2) && !login2.includes('Continue with Google') &&
+      login2.includes('Forgot password?') &&
+      (start2.headers.get('location') || '').includes('/login?error=google'));
+  } finally {
+    try { process.kill(-server2.pid, 'SIGTERM'); } catch { server2.kill('SIGTERM'); }
+  }
+
+  // Forgot/reset password: unit flow against the store (no API token leak)
+  process.env.ADMIN_EMAIL = ADMIN_EMAIL;
+  createUser('Reset Tester', 'reset-unit@example.com', 'old-password-1');
+  const oldSession = authenticate('reset-unit@example.com', 'old-password-1');
+  const issued = createPasswordReset('reset-unit@example.com');
+  check('reset token issued; only its SHA-256 hash is stored',
+    Boolean(issued?.token) && !(issued.token in store.passwordResets) &&
+    Object.values(store.passwordResets).some((e) => e.userId === issued.user.id && e.expiresAt > Date.now()));
+  check('reset with wrong token rejected',
+    Boolean(resetPasswordWithToken('not-the-token', 'new-password-1').error));
+  const resetDone = resetPasswordWithToken(issued.token, 'new-password-1');
+  check('reset succeeds; old password + old sessions invalidated, new password works',
+    Boolean(resetDone.user) &&
+    authenticate('reset-unit@example.com', 'old-password-1') === null &&
+    Boolean(authenticate('reset-unit@example.com', 'new-password-1')) &&
+    store.sessions[oldSession.token] === undefined);
+  check('reset token is single-use (reuse rejected)',
+    Boolean(resetPasswordWithToken(issued.token, 'another-password-1').error));
+  const issued2 = createPasswordReset('reset-unit@example.com');
+  for (const entry of Object.values(store.passwordResets)) {
+    if (entry.userId === issued2.user.id) entry.expiresAt = Date.now() - 1000;
+  }
+  check('expired reset token rejected',
+    Boolean(resetPasswordWithToken(issued2.token, 'another-password-1').error));
+  check('no reset token for unknown email or admin email',
+    createPasswordReset('nobody@example.com') === null &&
+    createPasswordReset(ADMIN_EMAIL) === null);
+  // Google account create/link (unit; OAuth itself needs real Google)
+  const gUser = findOrCreateGoogleUser({ email: 'g@example.com', name: 'G User', googleId: 'g-1' });
+  const gAgain = findOrCreateGoogleUser({ email: 'g@example.com', name: 'Other Name', googleId: 'g-1' });
+  store.users.push({ id: 'unit-admin', name: 'Owner', email: 'unit-admin@example.com', passwordHash: 'x:y', role: 'admin' });
+  const gAdmin = findOrCreateGoogleUser({ email: 'unit-admin@example.com', name: 'Owner', googleId: 'g-2' });
+  check('google user: created as user, linked by email, admin role preserved',
+    gUser.role === 'user' && gAgain.id === gUser.id &&
+    gAdmin.id === 'unit-admin' && gAdmin.role === 'admin' && gAdmin.googleId === 'g-2');
+  process.env.GOOGLE_CLIENT_ID = 'x'; process.env.GOOGLE_CLIENT_SECRET = 'y';
+  const configuredWhenSet = googleConfigured();
+  delete process.env.GOOGLE_CLIENT_ID; delete process.env.GOOGLE_CLIENT_SECRET;
+  check('googleConfigured reflects env', configuredWhenSet === true && googleConfigured() === false);
 
   // Auth: demo admin is gone, signup creates a normal user
   const demoLogin = await req('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'demo@moviediscovery.in', password: 'demo1234' }) });
@@ -169,6 +270,23 @@ try {
   check('signup + session cookie, role is user (never admin)',
     signup.status === 201 && cookie.startsWith('mdw_session=') && signup.json?.user?.role === 'user');
   const auth = { 'Content-Type': 'application/json', Cookie: cookie };
+
+  // Forgot password API: enumeration-safe, never leaks token/link
+  const forgotExisting = await req('/api/auth/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'reviewer@example.com' }) });
+  const forgotUnknown = await req('/api/auth/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'ghost@example.com' }) });
+  const forgotAdmin = await req('/api/auth/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: ADMIN_EMAIL }) });
+  check('forgot-password: identical generic response for existing/unknown/admin, no token leaked',
+    forgotExisting.status === 200 && forgotUnknown.status === 200 && forgotAdmin.status === 200 &&
+    forgotExisting.json?.message === forgotUnknown.json?.message &&
+    forgotUnknown.json?.message === forgotAdmin.json?.message &&
+    /If an account exists/.test(forgotExisting.json?.message || '') &&
+    !JSON.stringify(forgotExisting.json).includes('token') &&
+    !JSON.stringify(forgotExisting.json).includes('reset-password?'));
+  const resetBadToken = await req('/api/auth/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: 'bogus', password: 'long-enough-1' }) });
+  const resetShort = await req('/api/auth/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: 'bogus', password: 'short' }) });
+  check('reset-password API: invalid token + short password rejected',
+    resetBadToken.status === 400 && /invalid or has expired/.test(resetBadToken.json?.error || '') &&
+    resetShort.status === 400);
 
   const wl = await req('/api/watchlist', { method: 'POST', headers: auth, body: JSON.stringify({ movieId: 'velvet-city' }) });
   check('watchlist add', wl.json?.added === true);

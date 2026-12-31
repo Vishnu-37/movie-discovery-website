@@ -46,7 +46,18 @@ function PasswordField({ id, label, value, onChange, autoComplete, error, hint }
   );
 }
 
-export function AuthForm() {
+export function GoogleIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.7-.4-3.9z"/>
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
+      <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.7-.4-3.9z"/>
+    </svg>
+  );
+}
+
+export function AuthForm({ googleEnabled = false }) {
   const searchParams = useSearchParams();
   const nextParam = searchParams.get('next');
   const next = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')
@@ -58,10 +69,14 @@ export function AuthForm() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState({});
-  const [formError, setFormError] = useState('');
+  const [formError, setFormError] = useState(
+    searchParams.get('error') === 'google'
+      ? 'Google sign-in didn’t complete. Please try again, or sign in with your email and password.'
+      : ''
+  );
   const [success, setSuccess] = useState('');
   const [busy, setBusy] = useState(false);
-  const [currentUser, setCurrentUser] = useState(undefined); // undefined = loading
+  const [currentUser, setCurrentUser] = useState(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -108,9 +123,6 @@ export function AuthForm() {
     }
   };
 
-  if (currentUser === undefined) {
-    return <p className="text-center text-sm opacity-60 py-10">Loading…</p>;
-  }
   if (currentUser) {
     return (
       <div className="card p-8 max-w-md mx-auto text-center space-y-4">
@@ -166,6 +178,23 @@ export function AuthForm() {
           : 'Create a free account to save films, write reviews and get alerts.'}
       </p>
 
+      {googleEnabled && (
+        <>
+          <a
+            href={`/api/auth/google?next=${encodeURIComponent(next)}`}
+            className="mt-6 flex w-full items-center justify-center gap-3 rounded-full border border-black/20 dark:border-line bg-white dark:bg-panel2 px-4 py-3 text-sm font-semibold text-black dark:text-white hover:border-amber transition"
+          >
+            <GoogleIcon />
+            Continue with Google
+          </a>
+          <div className="flex items-center gap-3 mt-5" aria-hidden="true">
+            <span className="h-px flex-1 bg-black/15 dark:bg-line" />
+            <span className="text-xs uppercase tracking-wide opacity-60">or</span>
+            <span className="h-px flex-1 bg-black/15 dark:bg-line" />
+          </div>
+        </>
+      )}
+
       <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
         {mode === 'signup' && (
           <div>
@@ -200,6 +229,11 @@ export function AuthForm() {
           error={errors.password}
           hint={mode === 'signup' ? 'At least 8 characters.' : undefined}
         />
+        <p className="text-right -mt-2">
+          <Link href="/forgot-password" className="text-sm font-semibold text-amber hover:underline">
+            Forgot password?
+          </Link>
+        </p>
         {mode === 'signup' && (
           <PasswordField
             id="auth-confirm"
@@ -241,6 +275,171 @@ export function AuthForm() {
             </button>
           </>
         )}
+      </p>
+    </div>
+  );
+}
+
+/** Forgot-password form: enumeration-safe, always the same success copy. */
+export function ForgotPasswordForm() {
+  const [email, setEmail] = useState('');
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (ev) => {
+    ev.preventDefault();
+    setError('');
+    if (!EMAIL_RE.test(email.trim())) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const data = await api('/api/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      setSent(data.message || "If an account exists for that email, we've sent a reset link.");
+    } catch {
+      // Keep the same generic copy even on a network hiccup.
+      setSent("If an account exists for that email, we've sent a reset link. It expires in 1 hour — please check your inbox (and spam folder).");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card p-6 sm:p-8 max-w-md mx-auto shadow-lg">
+      <h2 className="font-display text-2xl">Forgot your password?</h2>
+      <p className="text-sm opacity-70 mt-1">
+        Enter the email you signed up with and we&apos;ll send you a link
+        to choose a new password.
+      </p>
+      {sent ? (
+        <div className="mt-6 space-y-4">
+          <p className="text-sm text-green-600 dark:text-green-400 bg-green-500/10 border border-green-500/30 rounded-xl px-3 py-2" role="status">
+            {sent}
+          </p>
+          <Link href="/login" className="btn-primary w-full !py-3">Back to sign in</Link>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
+          <div>
+            <label className="label" htmlFor="forgot-email">Email</label>
+            <input
+              id="forgot-email" type="email" className="input" value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email" placeholder="you@example.com" inputMode="email"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? 'forgot-email-error' : undefined}
+            />
+            {error && <p id="forgot-email-error" className="text-xs text-red-500 mt-1" role="alert">{error}</p>}
+          </div>
+          <button type="submit" disabled={busy} className="btn-primary w-full !py-3 disabled:opacity-60">
+            {busy ? 'Sending…' : 'Send reset link'}
+          </button>
+        </form>
+      )}
+      <p className="text-sm text-center opacity-70 mt-5">
+        Remembered it?{' '}
+        <Link href="/login" className="font-semibold text-amber hover:underline">Sign in</Link>
+        {' '}· New here?{' '}
+        <Link href="/login?mode=signup" className="font-semibold text-amber hover:underline">Create an account</Link>
+      </p>
+    </div>
+  );
+}
+
+/** Reset-password form (from the emailed link: /reset-password?token=…). */
+export function ResetPasswordForm() {
+  const searchParams = useSearchParams();
+  const token = searchParams.get('token') || '';
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState('');
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const router = useRouter();
+
+  if (!token) {
+    return (
+      <div className="card p-6 sm:p-8 max-w-md mx-auto shadow-lg text-center space-y-4">
+        <h2 className="font-display text-2xl">Reset link missing</h2>
+        <p className="text-sm opacity-70">
+          This page needs the reset link from your email. Request a fresh
+          one and open it within 1 hour.
+        </p>
+        <Link href="/forgot-password" className="btn-primary w-full !py-3">Request a reset link</Link>
+      </div>
+    );
+  }
+
+  const submit = async (ev) => {
+    ev.preventDefault();
+    setFormError('');
+    const e = {};
+    if (password.length < 8) e.password = 'Use at least 8 characters.';
+    if (confirm !== password) e.confirm = 'Passwords do not match.';
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    try {
+      await api('/api/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ token, password }),
+      });
+      setDone(true);
+      setTimeout(() => { router.push('/login'); router.refresh(); }, 1600);
+    } catch (err) {
+      setFormError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card p-6 sm:p-8 max-w-md mx-auto shadow-lg">
+      <h2 className="font-display text-2xl">Choose a new password</h2>
+      <p className="text-sm opacity-70 mt-1">
+        Set a new password for your account. You&apos;ll be signed out
+        everywhere else.
+      </p>
+      {done ? (
+        <div className="mt-6 space-y-4">
+          <p className="text-sm text-green-600 dark:text-green-400 bg-green-500/10 border border-green-500/30 rounded-xl px-3 py-2" role="status">
+            Password updated. Taking you to sign in…
+          </p>
+          <Link href="/login" className="btn-primary w-full !py-3">Sign in</Link>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
+          <PasswordField
+            id="reset-password" label="New password" value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password" error={errors.password}
+            hint="At least 8 characters."
+          />
+          <PasswordField
+            id="reset-confirm" label="Confirm new password" value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            autoComplete="new-password" error={errors.confirm}
+          />
+          {formError && (
+            <p className="text-sm text-red-500 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2" role="alert">
+              {formError}
+            </p>
+          )}
+          <button type="submit" disabled={busy} className="btn-primary w-full !py-3 disabled:opacity-60">
+            {busy ? 'Updating…' : 'Update password'}
+          </button>
+        </form>
+      )}
+      <p className="text-sm text-center opacity-70 mt-5">
+        Link expired?{' '}
+        <Link href="/forgot-password" className="font-semibold text-amber hover:underline">
+          Request a new reset link
+        </Link>
       </p>
     </div>
   );

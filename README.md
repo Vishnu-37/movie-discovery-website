@@ -71,6 +71,21 @@ npm run dev
 
 **Accounts:** create your own account at `/login` (Sign in / Create
 account — nothing is pre-filled, and there is no demo account).
+**Forgot password:** "Forgot password?" on both auth tabs leads to
+`/forgot-password`; a single-use reset link (1-hour expiry, only its
+SHA-256 hash is stored) is emailed via Resend (`RESEND_API_KEY`,
+optional `EMAIL_FROM`) or SMTP (`SMTP_HOST`/`SMTP_USER`/`SMTP_PASS`,
+optional `SMTP_PORT`/`SMTP_SECURE`) — whichever is configured. The
+response is identical whether or not the account exists. With no email
+provider configured, no mail is sent (server-side warning only).
+**Continue with Google:** set `GOOGLE_CLIENT_ID` +
+`GOOGLE_CLIENT_SECRET` (OAuth 2.0 Web client in Google Cloud Console)
+and register the exact redirect URI
+`https://<your-domain>/api/auth/google/callback` (plus
+`http://localhost:3000/api/auth/google/callback` for local dev). The
+button appears on both auth tabs only when both vars are set; verified
+Google emails create a normal account or link to the existing account
+with that email (role preserved).
 
 **Admin (visible only to the site owner):** the only admin is configured
 server-side with env vars — `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`
@@ -80,7 +95,11 @@ every other account is a normal user, signup can never create an admin,
 and the old seeded demo admin is deleted (with its sessions) from any
 persisted state on load. Without the env vars there is no admin at all:
 the Admin link only appears in the account menu for the admin, and
-`/admin` + the admin API refuse everyone else.
+`/admin` + the admin API refuse everyone else. The admin password is
+managed only via `ADMIN_PASSWORD_HASH` in the hosting env:
+forgot-password never issues a reset token for the admin email (same
+generic response as any other address), so change the admin password
+by regenerating the hash and updating the env var.
 
 **Tests** (boots the production server, exercises pages + APIs):
 
@@ -109,6 +128,11 @@ npm run build && npm run smoke
    - `ADMIN_EMAIL` + `ADMIN_PASSWORD_HASH` (+ optional `ADMIN_NAME`) —
      your admin account (see above). Generate the hash locally with
      `node scripts/hash-password.mjs`; never commit it.
+   - `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` (optional) — enables
+     "Continue with Google"; register redirect URI
+     `https://<your-domain>/api/auth/google/callback` in Google Cloud.
+   - `RESEND_API_KEY` (+ optional `EMAIL_FROM`) **or** `SMTP_HOST` /
+     `SMTP_USER` / `SMTP_PASS` (optional) — sends password-reset email.
 5. **Generate a public domain:** service → Settings → Networking →
    **Generate Domain**. That URL is the live site.
 6. **Scheduled jobs:** add a second Railway service from the same repo (or
@@ -129,7 +153,11 @@ npm run build && npm run smoke
 See `.env.example`. Summary: `TMDB_API_KEY` / `TMDB_READ_ACCESS_TOKEN`
 (server-side), `DATABASE_URL` (optional PostgreSQL), `CRON_SECRET`
 (job endpoints), `ADMIN_EMAIL` / `ADMIN_PASSWORD_HASH` / `ADMIN_NAME`
-(admin bootstrap), `SHOWTIMES_API_KEY` (unused placeholder; live showtimes link out to BookMyShow/District).
+(admin bootstrap), `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
+(Continue with Google; redirect URI
+`<origin>/api/auth/google/callback`), `RESEND_API_KEY` / `EMAIL_FROM`
+or `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` /
+`SMTP_PASS` (password-reset email), `SHOWTIMES_API_KEY` (unused placeholder; live showtimes link out to BookMyShow/District).
 
 ## Features (spec checklist)
 
@@ -153,7 +181,10 @@ See `.env.example`. Summary: `TMDB_API_KEY` / `TMDB_READ_ACCESS_TOKEN`
 - [x] **Accounts** — professional sign-in / create-account page at
       `/login` (tabs, show/hide password, confirm password, inline
       validation, loading/error/success states; scrypt-hashed passwords,
-      httpOnly session cookie), header account menu, watchlist, star
+      httpOnly session cookie), **Continue with Google** (when
+      `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` set), **forgot/reset
+      password** via emailed single-use link (Resend or SMTP),
+      header account menu, watchlist, star
       ratings, trailer + OTT alerts, release reminders. No demo account.
 - [x] **Reviews** — under every film: star rating + limitless-word
       review, caption add-ons (preset chips incl. "Spoiler ahead" plus
