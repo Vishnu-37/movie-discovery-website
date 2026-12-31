@@ -12,6 +12,7 @@ import { filterByPreferences, ottServiceForProvider } from '../lib/preferences.j
 import { suggestTonight } from '../lib/tonight.js';
 import { readFileSync } from 'fs';
 import { pickPersonMatches, personCreditMovies, mergeMoviesById } from '../lib/search.js';
+import { normalizeMovieImages, sortPosterImages, posterLanguageLabel } from '../lib/posters.js';
 import {
   store, createUser, createPasswordReset, resetPasswordWithToken,
   authenticate, findOrCreateGoogleUser, googleConfigured,
@@ -149,6 +150,39 @@ try {
   check('movie page: cast, trivia+source, news, where-to-watch',
     movie.status === 200 && movie.text.includes('Cast') && movie.text.includes('Trivia') && movie.text.includes('News timeline') && movie.text.includes('In theatres'));
   check('movie page: no fake trailer embed in sample mode', !movie.text.includes('youtube-nocookie.com/embed'));
+  // Official Posters gallery: sample titles have no TMDB artwork, so the
+  // section is hidden entirely — never fake posters.
+  check('movie page: Official Posters hidden in sample mode (no fake artwork)',
+    !movie.text.includes('Official Posters'));
+  const posterFixture = normalizeMovieImages({
+    posters: [
+      { file_path: '/fr.jpg', iso_639_1: 'fr', width: 2000, height: 3000, vote_average: 9.9, vote_count: 99 },
+      { file_path: '/ta.jpg', iso_639_1: 'ta', width: 1000, height: 1500, vote_average: 5.0, vote_count: 2 },
+      { file_path: '/en-low.jpg', iso_639_1: 'en', width: 500, height: 750, vote_average: 5.0, vote_count: 1 },
+      { file_path: '/en-high.jpg', iso_639_1: 'en', width: 2000, height: 3000, vote_average: 8.0, vote_count: 40 },
+      { file_path: '/textless.jpg', iso_639_1: null, width: 2000, height: 3000, vote_average: 7.0, vote_count: 10 },
+      { file_path: '/en-high.jpg', iso_639_1: 'en', width: 2000, height: 3000, vote_average: 8.0, vote_count: 40 },
+      { file_path: null, iso_639_1: 'en' },
+      { iso_639_1: 'en' },
+    ],
+    backdrops: [
+      { file_path: '/bd.jpg', iso_639_1: null, width: 3840, height: 2160, vote_average: 8.0, vote_count: 5 },
+    ],
+  });
+  check('posters: preferred languages + votes first, deduped, invalid dropped',
+    posterFixture.posters.map((p) => p.filePath).join(',') ===
+      '/en-high.jpg,/textless.jpg,/en-low.jpg,/ta.jpg,/fr.jpg' &&
+    posterFixture.posters[0].thumbUrl === 'https://image.tmdb.org/t/p/w342/en-high.jpg' &&
+    posterFixture.posters[0].fullUrl === 'https://image.tmdb.org/t/p/original/en-high.jpg' &&
+    posterFixture.posters[0].languageLabel === 'English' &&
+    posterFixture.posters[3].languageLabel === 'Tamil' &&
+    posterFixture.backdrops.length === 1 &&
+    posterFixture.backdrops[0].thumbUrl === 'https://image.tmdb.org/t/p/w780/bd.jpg');
+  check('posters: empty/missing payload handled, labels sane',
+    normalizeMovieImages(null).posters.length === 0 &&
+    normalizeMovieImages({}).backdrops.length === 0 &&
+    sortPosterImages(undefined).length === 0 &&
+    posterLanguageLabel(null) === 'Textless' && posterLanguageLabel('ml') === 'Malayalam');
   check('movie page: Chennai theatres + live showtime links, no sample showtimes',
     movie.text.includes('Chennai theatres') && movie.text.includes('PVR VR Chennai') &&
     movie.text.includes('Anna Nagar') && !movie.text.includes('Sample showtimes') &&

@@ -5,6 +5,7 @@ import { Poster, MovieCard, SampleBadge, Attribution, ChennaiTheatres, RatingLab
 import { hasExactReleaseDate, isUnreleased } from '@/lib/movie-display';
 import { MovieActions } from '@/components/client';
 import { Reviews } from '@/components/reviews';
+import { PosterGallery } from '@/components/poster-gallery';
 
 export const dynamic = 'force-dynamic';
 
@@ -129,6 +130,10 @@ export default async function MoviePage({ params }) {
           <div className="mt-4"><Attribution /></div>
         </section>
       </div>
+
+      {/* Official poster artwork from TMDB /images; hidden entirely when
+          TMDB has none (including labelled sample titles). */}
+      <PosterGallery title={movie.title} posters={movie.posters || []} backdrops={movie.backdrops || []} />
 
       <section className="mt-10" aria-label="Chennai theatres and live showtimes">
         <h2 className="font-display text-2xl">Chennai theatres &amp; live showtimes</h2>

@@ -48,6 +48,17 @@ Data-integrity rules are enforced in code, not just documented:
   never invented; sample titles never get a trailer button.
   `/api/movies` carries `trailerUrl` (watch URL or `null`),
   `trailerType` (`official`|`null`), `youtubeKey`, `trailerVideoType`.
+- **Official Posters gallery:** each movie page shows the official poster
+  artwork released by the film's team, from TMDB `/movie/{id}/images`
+  (fetched server-side with the detail, cached, `include_image_language`
+  for English/Tamil/Telugu/Hindi/Malayalam/Kannada + textless key art).
+  Posters are sorted preferred-language first, then TMDB votes, capped
+  at 18 with a small backdrops row; thumbnails lazy-load from TMDB's
+  image CDN and open a full-size lightbox (prev/next, Esc/arrows,
+  download-original link). Language + resolution labels are shown and
+  the section is credited "Posters via TMDB". When TMDB has no artwork
+  — including labelled sample titles — the section is hidden entirely;
+  posters are never invented.
 - **Trustworthy ratings:** every film carries TMDB `voteCount`. Ratings
   display as `★ 7.8 (12.3k votes)`; below `MIN_VOTES` (default **50**,
   one constant in `lib/config.js` — change it there) the UI shows
@@ -205,7 +216,9 @@ or `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` /
       via `/search/person` + movie credits — TMDB list items carry no
       cast — grouped under "Movies with <actor>", with actor/title
       autocomplete in the home and library search bars)
-- [x] **Movie page** — synopsis, cast & crew, embedded official trailer
+- [x] **Movie page** — synopsis, cast & crew, Official Posters gallery
+      (TMDB artwork, lightbox + download; hidden when none), embedded
+      official trailer
       (button hidden when TMDB lists none; no search links), vote-count
       ratings / "Not enough ratings", release countdowns, book-tickets
       links in theatres, .ics calendar reminder, sourced trivia,
@@ -306,6 +319,7 @@ lib/
   tonight.js          "watch tonight" scoring + reasons
   ics.js              .ics release-reminder generation
   trailers.js         embedded-trailer data (official TMDB video only)
+  posters.js          official poster/backdrop sorting + normalization
   sample-data.js      labelled fictional catalogue (sample mode)
   search.js           inverted-index search + filters
   store.js            repository: PostgreSQL (DATABASE_URL) or in-memory;
