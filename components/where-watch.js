@@ -1,7 +1,8 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Poster, SampleBadge, ChennaiTheatres, TrailerLink } from './ui';
+import { Poster, SampleBadge, ChennaiTheatres, RatingLabel, ReleaseLabel, BookTickets } from './ui';
+import { TrailerButton, OttLogos } from './card-extras';
 
 const COUNTRIES = [
   { code: 'IN', name: 'India' },
@@ -54,7 +55,12 @@ export default function WhereWatch({ movies, sampleMode }) {
                 <Link href={`/movie/${m.id}`} className="font-display text-lg hover:text-amber">{m.title}</Link>
                 <span className="text-sm opacity-70"> ({m.year})</span>
                 {m.sample && <SampleBadge className="ml-2" />}
-                <p className="mt-1"><TrailerLink movie={m} compact /></p>
+                <p className="text-xs opacity-80 mt-1"><RatingLabel movie={m} /><ReleaseLabel movie={m} /></p>
+                <div className="mt-1.5 space-y-1.5">
+                  <OttLogos movie={m} />
+                  <p><TrailerButton movie={m} compact /></p>
+                  <BookTickets movie={m} compact />
+                </div>
                 {inTheatres && (
                   <p className="mt-2 text-sm font-semibold text-amber">In theatres now</p>
                 )}

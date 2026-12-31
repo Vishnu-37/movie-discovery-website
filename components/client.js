@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AUTH_CHANGED_EVENT, notifyAuthChanged } from './auth';
+import { formatLastUpdated, releaseLabel } from '@/lib/movie-display';
 
 async function api(path, options = {}) {
   const res = await fetch(path, {
@@ -36,9 +37,9 @@ export function ThemeToggle() {
 
 // Polls /api/updates; when the server version changes, refreshes the page
 // data in place (no full reload) and shows a small notice.
-export function LiveUpdates() {
+export function LiveUpdates({ initialLastUpdated = null }) {
   const router = useRouter();
-  const [lastUpdated, setLastUpdated] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(initialLastUpdated);
   const [notice, setNotice] = useState('');
   useEffect(() => {
     let version = null;
@@ -63,10 +64,7 @@ export function LiveUpdates() {
   return (
     <span className="text-xs opacity-70" aria-live="polite">
       {notice ? <span className="text-amber font-semibold">{notice} · </span> : null}
-      Last updated:{' '}
-      {lastUpdated
-        ? new Date(lastUpdated).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })
-        : '—'}
+      Last updated: {formatLastUpdated(lastUpdated)}
     </span>
   );
 }
@@ -200,18 +198,16 @@ export function RemindMeButton({ movieId, movieTitle }) {
   );
 }
 
-export function Countdown({ releaseDate }) {
-  const [now, setNow] = useState(() => Date.now());
+export function Countdown({ releaseDate, movie }) {
+  // Date-only countdown ("in 12 days"), computed after mount so server
+  // and client markup never disagree; exact dates only, else TBA.
+  const [label, setLabel] = useState(() =>
+    releaseDate ? null : 'Date to be announced');
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(id);
-  }, []);
-  if (!releaseDate) return <span>Date TBA</span>;
-  const diff = new Date(releaseDate + 'T00:00:00') - now;
-  if (diff <= 0) return <span>Out now</span>;
-  const days = Math.floor(diff / 86400000);
-  const hours = Math.floor((diff % 86400000) / 3600000);
-  return <span>{days}d {hours}h to go</span>;
+    const target = movie || { releaseDate, status: 'upcoming' };
+    setLabel(releaseLabel(target) || 'Out now');
+  }, [releaseDate, movie]);
+  return <span suppressHydrationWarning>{label || '…'}</span>;
 }
 
 export function LogoutButton() {

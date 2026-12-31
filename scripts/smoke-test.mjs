@@ -4,7 +4,13 @@
 import { spawn } from 'child_process';
 import crypto from 'crypto';
 import { detectLanguage, chunkText } from '../lib/translate.js';
-import { pickBestVideo, youtubeSearchUrl, withTrailer } from '../lib/trailers.js';
+import { pickBestVideo, withTrailer } from '../lib/trailers.js';
+import { MIN_VOTES } from '../lib/config.js';
+import { ratingLabel, releaseLabel, formatVoteCount, formatLastUpdated } from '../lib/movie-display.js';
+import { buildReleaseIcs } from '../lib/ics.js';
+import { filterByPreferences, ottServiceForProvider } from '../lib/preferences.js';
+import { suggestTonight } from '../lib/tonight.js';
+import { readFileSync } from 'fs';
 import { pickPersonMatches, personCreditMovies, mergeMoviesById } from '../lib/search.js';
 import {
   store, createUser, createPasswordReset, resetPasswordWithToken,
@@ -176,27 +182,31 @@ try {
     ])?.key === 'official-trailer' &&
     pickBestVideo([{ site: 'YouTube', type: 'Teaser', official: false, key: 't' }])?.key === 't' &&
     pickBestVideo([]) === null && pickBestVideo([{ site: 'Vimeo', type: 'Trailer', key: 'v' }]) === null);
-  check('youtube search fallback format (encoded title+year, no invented id)',
-    youtubeSearchUrl('Velvet City', 2024) ===
-      'https://www.youtube.com/results?search_query=Velvet%20City%202024%20official%20trailer' &&
-    withTrailer({ title: 'X', year: 2027, trailer: { youtubeId: null } }).trailerType === 'search' &&
+  check('no trailer without a TMDB video (no search fallback, no invented id)',
+    withTrailer({ title: 'X', year: 2027, trailer: { youtubeId: null } }).trailerUrl === null &&
+    withTrailer({ title: 'X', year: 2027, trailer: { youtubeId: null } }).trailerType === null &&
     withTrailer({ title: 'X', year: 2027, trailer: { youtubeId: 'abc123' } }).trailerUrl ===
       'https://www.youtube.com/watch?v=abc123');
-  check('catalog API: every movie has a YouTube trailerUrl (search fallback in sample mode)',
+  check('catalog API: sample movies have voteCount and no trailer/search URL',
     moviesApi.json.movies.every((m) =>
-      typeof m.trailerUrl === 'string' && m.trailerUrl.startsWith('https://www.youtube.com/') &&
-      m.trailerType === 'search' && m.youtubeKey === null &&
-      m.trailerUrl.includes('search_query=') && m.trailerUrl.includes('official%20trailer')));
-  check('movie page: Find trailer on YouTube search link, no fake embed',
-    movie.text.includes('Find trailer on YouTube') &&
-    movie.text.includes('https://www.youtube.com/results?search_query=Velvet%20City%202024%20official%20trailer') &&
-    !movie.text.includes('youtube.com/watch?v='));
-  check('home cards: trailer links + 2027 slate banner',
-    home.text.includes('▶ Trailer') && home.text.includes('youtube.com/results?search_query=') &&
+      'voteCount' in m && m.trailerUrl === null && m.trailerType === null &&
+      m.youtubeKey === null));
+  check('movie page: no YouTube search link, honest no-trailer fallback',
+    !movie.text.includes('youtube.com/results') &&
+    !movie.text.includes('Find trailer on YouTube') &&
+    movie.text.includes('No trailer') || movie.text.includes('no trailer'));
+  const trailerApi = await req('/api/movies/velvet-city/trailer');
+  check('trailer API: sample title returns null (button stays hidden)',
+    trailerApi.status === 200 && trailerApi.json?.trailer === null);
+  const providersApi = await req('/api/movies/velvet-city/providers');
+  check('providers API: sample title returns null (unknown, not invented)',
+    providersApi.status === 200 && providersApi.json?.providers === null);
+  check('home: no YouTube search URLs anywhere + 2027 slate banner',
+    !home.text.includes('youtube.com/results') &&
     home.text.includes('2027 Release Slate') && home.text.includes('/upcoming#slate-2027'));
 
   const upcoming = await req('/upcoming');
-  check('upcoming: countdown + remind me', upcoming.status === 200 && upcoming.text.includes('to go') && upcoming.text.includes('Sample data'));
+  check('upcoming: release countdown + remind me', upcoming.status === 200 && /in \d+ days|Releases tomorrow/.test(upcoming.text) && upcoming.text.includes('Sample data'));
   const slateCount = moviesApi.json.movies.filter((m) => m.slate2027).length;
   check('upcoming: 2027 slate section with announced count matching catalog',
     upcoming.text.includes('id="slate-2027"') &&
@@ -206,13 +216,89 @@ try {
     slateCount === 0
       ? upcoming.text.includes('No announced 2027 films yet')
       : /(January|February|March|April|May|June|July|August|September|October|November|December) 2027/.test(upcoming.text) &&
-        upcoming.text.includes('▶ Trailer') && upcoming.text.includes('Remind me') &&
+        !upcoming.text.includes('youtube.com/results') && upcoming.text.includes('Remind me') &&
         moviesApi.json.movies.filter((m) => m.slate2027).every((m) => upcoming.text.includes(m.title)));
   const library2027 = await req('/library?year=2027');
   check('library: 2027 year filter includes slate films only',
     library2027.status === 200 &&
     (slateCount === 0 || library2027.text.includes(`${slateCount} film`)) &&
     (slateCount === 0 || library.text.includes('value="2027"')));
+
+
+  // --- Phase 1: trust & polish -------------------------------------------
+  check('MIN_VOTES config is 50 and rating label honours it',
+    MIN_VOTES === 50 &&
+    ratingLabel({ rating: 9.0, voteCount: 3, status: 'released', releaseDate: '2020-01-01' }) === 'Not enough ratings' &&
+    ratingLabel({ rating: 7.8, voteCount: 12345, status: 'released', releaseDate: '2020-01-01' }) === '★ 7.8 (12.3k votes)' &&
+    formatVoteCount(999) === '999' && formatVoteCount(250000) === '2.5L');
+  const future = new Date(Date.now() + 12 * 86400000).toISOString().slice(0, 10);
+  check('unreleased: rating hidden, countdown shown; TBA has no invented date',
+    ratingLabel({ rating: 8.5, voteCount: 5000, status: 'upcoming', releaseDate: future }) === null &&
+    /in 1[12] days/.test(releaseLabel({ status: 'upcoming', releaseDate: future })) &&
+    releaseLabel({ status: 'upcoming', releaseDate: null }) === 'Date to be announced' &&
+    releaseLabel({ status: 'upcoming', releaseDate: '2027' }) === 'Date to be announced');
+  check('cards: vote counts shown, below-threshold film says Not enough ratings',
+    home.text.includes('votes)') && library.text.includes('Not enough ratings'));
+  check('last updated: real IST date+time in header, never a dash',
+    /Last updated: (<!-- -->)?\d{1,2} \w{3} \d{4}, \d{1,2}:\d{2} (am|pm) IST/.test(home.text) &&
+    formatLastUpdated('2026-12-31T14:35:00.000Z').includes('31 Dec 2026'));
+  const updatesApi = await req('/api/updates');
+  check('updates API: real lastUpdated timestamp',
+    !Number.isNaN(Date.parse(updatesApi.json?.lastUpdated || '')));
+  check('latest official updates: section only rendered when news exists',
+    readFileSync(new URL('../app/page.js', import.meta.url), 'utf8').includes('news.length > 0') &&
+    home.text.includes('Latest official updates')); // sample mode has labelled sample news
+
+  // --- Phase 2: preferences, row cap, card extras -------------------------
+  check('preferences: language + OTT filtering, unknown providers not excluded',
+    ottServiceForProvider('Amazon Prime Video') === 'Prime Video' &&
+    filterByPreferences([
+      { title: 'A', language: 'Tamil', providers: { IN: { stream: ['Netflix'] } } },
+      { title: 'B', language: 'Hindi', providers: { IN: { stream: ['Netflix'] } } },
+      { title: 'C', language: 'Tamil', providers: { IN: { stream: ['Zee5'] } } },
+      { title: 'D', language: 'Tamil', providers: {} },
+    ], { languages: ['Tamil'], ott: ['Netflix'] }).map((m) => m.title).join() === 'A,D');
+  check('home: preferences picker + tonight banner + view-all rows',
+    home.text.includes('Your languages') && home.text.includes('What should I watch tonight?') &&
+    home.text.includes('View all'));
+  check('cards: watchlist button + book tickets on now-playing films',
+    home.text.includes('Watchlist') && home.text.includes('🎟 Book tickets') &&
+    home.text.includes('in.bookmyshow.com') && home.text.includes('district.in'));
+
+  // --- Phase 3: tonight, ics, eras ----------------------------------------
+  const tonightFixture = suggestTonight([
+    { id: 'a', title: 'Fun', language: 'Tamil', genres: ['Comedy'], rating: 8, voteCount: 5000, runtime: 95, status: 'released', releaseDate: '2024-01-01', trendingScore: 80, providers: { IN: { stream: ['Netflix'] } } },
+    { id: 'b', title: 'Dark', language: 'Tamil', genres: ['Thriller'], rating: 8.5, voteCount: 9000, runtime: 140, status: 'released', releaseDate: '2024-01-01', trendingScore: 90, providers: { IN: { stream: ['Netflix'] } } },
+    { id: 'c', title: 'Soon', language: 'Tamil', genres: ['Comedy'], rating: 9, voteCount: 9000, runtime: 90, status: 'upcoming', releaseDate: future, trendingScore: 99, providers: { IN: { stream: ['Netflix'] } } },
+  ], { mood: 'comedy', language: 'Tamil', runtime: 'short', platform: 'Netflix' });
+  check('tonight fixture: mood/language/runtime/platform match with reasons, unreleased excluded',
+    tonightFixture.picks.length === 1 && tonightFixture.picks[0].movie.id === 'a' &&
+    tonightFixture.picks[0].reasons.some((r) => r.includes('Netflix')));
+  const tonightPage = await req('/tonight');
+  check('tonight page renders picker', tonightPage.status === 200 &&
+    tonightPage.text.includes('What should I watch tonight?') && tonightPage.text.includes('Suggest 3 films'));
+  const tonightApi = await req('/api/tonight?mood=emotional&language=Tamil&runtime=any');
+  check('tonight API returns up to 3 picks with reasons',
+    tonightApi.status === 200 && tonightApi.json.picks.length >= 1 &&
+    tonightApi.json.picks.length <= 3 &&
+    tonightApi.json.picks.every((p) => p.reasons.length > 0));
+  const ics = buildReleaseIcs({ id: 'x', title: 'Test Film', releaseDate: '2027-01-08', language: 'Tamil' }, 'https://example.com');
+  check('ics: valid all-day event; TBA returns null',
+    ics.includes('BEGIN:VCALENDAR') && ics.includes('DTSTART;VALUE=DATE:20270108') &&
+    ics.includes('DTEND;VALUE=DATE:20270109') && ics.includes('SUMMARY:') &&
+    buildReleaseIcs({ id: 'y', title: 'TBA Film', releaseDate: null }) === null);
+  const upcomingSample = moviesApi.json.movies.find((m) => m.status === 'upcoming' && m.releaseDate);
+  const icsRoute = await req(`/api/movies/${upcomingSample.id}/calendar`);
+  check('ics route: downloadable calendar file for dated upcoming film',
+    icsRoute.status === 200 && icsRoute.text.includes('BEGIN:VCALENDAR') &&
+    (icsRoute.headers.get('content-type') || '').includes('text/calendar'));
+  check('upcoming: add-to-calendar links present',
+    upcoming.text.includes('Add to calendar (.ics)'));
+  const erasPage = await req('/eras');
+  check('eras page: decade sections with highlights + nav link',
+    erasPage.status === 200 && erasPage.text.includes('Browse by era') &&
+    erasPage.text.includes('Highlight:') && /19\d0s|20\d0s/.test(erasPage.text) &&
+    home.text.includes('/eras'));
 
   const where = await req('/where-to-watch');
   check('where-to-watch: India default + stream/rent/buy', where.status === 200 && where.text.includes('India') && where.text.includes('stream'));
@@ -598,7 +684,7 @@ try {
     ['Tamil', 'Telugu', 'Hindi', 'Malayalam', 'English'].every((l) => languagesPage.text.includes(`id="language-${l.toLowerCase()}"`)) &&
     languagesPage.text.includes(`${tamilCount} film`) &&
     languagesPage.text.includes('/library?language=Tamil') &&
-    languagesPage.text.includes('▶ Trailer'));
+    !languagesPage.text.includes('youtube.com/results'));
   check('home + nav link to Languages and People',
     home.text.includes('/languages') && home.text.includes('Films by language') &&
     home.text.includes('/people'));

@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { getCatalog, dataMode } from '@/lib/catalog';
-import { Poster, SampleBadge, EmptyState, TrailerLink, formatDate } from '@/components/ui';
-import { Countdown, MovieActions, RemindMeButton } from '@/components/client';
+import { Poster, SampleBadge, EmptyState, ReleaseLabel, formatDate } from '@/components/ui';
+import { TrailerButton } from '@/components/card-extras';
+import { hasExactReleaseDate } from '@/lib/movie-display';
+import { MovieActions, RemindMeButton } from '@/components/client';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Upcoming & 2027 Slate — Movie Discovery' };
@@ -54,15 +56,25 @@ export default async function UpcomingPage() {
                 <Link href={`/movie/${m.id}`} className="font-display text-xl hover:text-amber">{m.title}</Link>
                 {m.sample && <SampleBadge className="ml-2" />}
                 <p className="text-sm mt-1">
-                  <span className="font-semibold text-amber"><Countdown releaseDate={m.releaseDate} /></span>
-                  <span className="opacity-70"> · {formatDate(m.releaseDate)}{m.sample ? ' (sample date)' : ''} · {m.language} · {m.genres.join(', ')}</span>
+                  <span className="font-semibold text-amber"><ReleaseLabel movie={m} /></span>
+                  <span className="opacity-70"> · {m.language} · {m.genres.join(', ')}</span>
                 </p>
                 <p className="text-sm opacity-80 mt-2 line-clamp-2">{m.synopsis}</p>
                 <p className="text-sm mt-2">
                   <span className="opacity-60">Cast:</span> {m.cast.map((c) => c.name).join(', ') || 'TBA'}
                   {m.crew.length > 0 && <><span className="opacity-60"> · Crew:</span> {m.crew.map((c) => `${c.name} (${c.job})`).join(', ')}</>}
                 </p>
-                <p className="text-sm mt-2"><TrailerLink movie={m} className="font-semibold text-amber hover:underline" /></p>
+                <p className="text-sm mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <TrailerButton movie={m} className="font-semibold text-amber hover:underline" />
+                  {hasExactReleaseDate(m) ? (
+                    <a href={`/api/movies/${m.id}/calendar`} download className="font-semibold text-amber hover:underline"
+                      aria-label={`Download a calendar reminder for ${m.title}'s release`}>
+                      📅 Add to calendar (.ics)
+                    </a>
+                  ) : (
+                    <span className="opacity-70">Date to be announced — calendar reminder once dated</span>
+                  )}
+                </p>
                 <div className="mt-3"><MovieActions movieId={m.id} upcoming /></div>
               </div>
             </article>
@@ -103,13 +115,19 @@ export default async function UpcomingPage() {
                         <Link href={`/movie/${m.id}`} className="font-display text-base leading-tight hover:text-amber">{m.title}</Link>
                         {m.sample && <SampleBadge className="ml-2" />}
                         <p className="text-xs mt-1">
-                          <span className="font-semibold text-amber"><Countdown releaseDate={m.releaseDate} /></span>
-                          <span className="opacity-70"> · {formatDate(m.releaseDate)}{m.sample ? ' (sample date)' : ''}</span>
+                          <span className="font-semibold text-amber"><ReleaseLabel movie={m} /></span>
                         </p>
                         <p className="text-xs opacity-70 mt-0.5">{m.language}{m.genres.length ? ` · ${m.genres.join(', ')}` : ''}</p>
                         <p className="mt-2 flex flex-wrap items-center gap-3">
-                          <TrailerLink movie={m} compact />
+                          <TrailerButton movie={m} compact />
                           <RemindMeButton movieId={m.id} movieTitle={m.title} />
+                          {hasExactReleaseDate(m) && (
+                            <a href={`/api/movies/${m.id}/calendar`} download
+                              className="text-xs font-semibold text-amber hover:underline"
+                              aria-label={`Download a calendar reminder for ${m.title}'s release`}>
+                              📅 Add to calendar (.ics)
+                            </a>
+                          )}
                         </p>
                       </div>
                     </article>
@@ -127,9 +145,9 @@ export default async function UpcomingPage() {
                       <div className="min-w-0 flex-1">
                         <Link href={`/movie/${m.id}`} className="font-display text-base leading-tight hover:text-amber">{m.title}</Link>
                         {m.sample && <SampleBadge className="ml-2" />}
-                        <p className="text-xs opacity-70 mt-1">Announced for 2027 · exact date TBA · {m.language}</p>
+                        <p className="text-xs opacity-70 mt-1">Announced for 2027 · Date to be announced · {m.language}</p>
                         <p className="mt-2 flex flex-wrap items-center gap-3">
-                          <TrailerLink movie={m} compact />
+                          <TrailerButton movie={m} compact />
                           <RemindMeButton movieId={m.id} movieTitle={m.title} />
                         </p>
                       </div>

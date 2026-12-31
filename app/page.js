@@ -1,6 +1,8 @@
 import Link from 'next/link';
-import { getCatalog, getNewsFeed, dataMode } from '@/lib/catalog';
-import { MovieCard, Section, Poster, SampleBadge, formatDateTime } from '@/components/ui';
+import { getCatalog, getNewsFeed, dataMode, enrichProviders } from '@/lib/catalog';
+import { SampleBadge, formatDateTime } from '@/components/ui';
+import { HomeRows } from '@/components/home-rows';
+import { PreferencesPicker } from '@/components/preferences';
 import { groupMoviesByLanguage } from '@/lib/languages';
 import { SearchInput } from '@/components/search-input';
 
@@ -10,14 +12,26 @@ export default async function HomePage() {
   const [movies, news] = await Promise.all([getCatalog(), getNewsFeed()]);
   // Pinned title (Irandu Vaanam in live TMDB mode) always leads Trending
   // and the hero; the rest rank by trending score. No pin in sample mode.
-  const trending = [...movies]
+  // Candidates per row (more than the 10 shown, so preference filtering
+  // still fills rows). India provider data is enriched server-side
+  // (cached) so OTT filtering/logos are checked data, never guessed.
+  const trendingAll = [...movies]
     .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (b.trendingScore || 0) - (a.trendingScore || 0))
-    .slice(0, 10);
-  const theatres = movies.filter((m) => m.status === 'now-playing');
-  const ott = movies.filter((m) => m.ottNew);
-  const coming = movies.filter((m) => m.status === 'upcoming')
-    .sort((a, b) => String(a.releaseDate).localeCompare(String(b.releaseDate)))
-    .slice(0, 10);
+    .slice(0, 30);
+  const theatresAll = movies.filter((m) => m.status === 'now-playing').slice(0, 30);
+  const ottAll = movies.filter((m) => m.ottNew).slice(0, 30);
+  const comingAll = movies.filter((m) => m.status === 'upcoming')
+    .sort((a, b) => String(a.releaseDate || '9999').localeCompare(String(b.releaseDate || '9999')))
+    .slice(0, 30);
+  const unique = [...new Map(
+    [...trendingAll, ...theatresAll, ...ottAll, ...comingAll].map((m) => [m.id, m])
+  ).values()];
+  const enriched = new Map((await enrichProviders(unique)).map((m) => [m.id, m]));
+  const pick = (list) => list.map((m) => enriched.get(m.id) || m);
+  const trending = pick(trendingAll);
+  const theatres = pick(theatresAll);
+  const ott = pick(ottAll);
+  const coming = pick(comingAll);
   const slate2027 = movies.filter((m) => m.slate2027);
   const languageSections = groupMoviesByLanguage(movies).slice(0, 6);
   const hero = trending[0];
@@ -52,18 +66,17 @@ export default async function HomePage() {
         <button type="submit" className="btn-primary">Search</button>
       </form>
 
-      <Section title="Trending" href="/library">
-        {trending.map((m) => <MovieCard key={m.id} movie={m} />)}
-      </Section>
-      <Section title="Now in theatres" href="/where-to-watch">
-        {theatres.map((m) => <MovieCard key={m.id} movie={m} />)}
-      </Section>
-      <Section title="New on OTT" href="/where-to-watch">
-        {ott.map((m) => <MovieCard key={m.id} movie={m} />)}
-      </Section>
-      <Section title="Coming soon" href="/upcoming">
-        {coming.map((m) => <MovieCard key={m.id} movie={m} />)}
-      </Section>
+      <PreferencesPicker />
+
+      <section className="mt-6 card p-6 flex flex-wrap items-center gap-4 justify-between" aria-label="What should I watch tonight">
+        <div>
+          <h2 className="font-display text-2xl">🍿 What should I watch tonight?</h2>
+          <p className="text-sm opacity-70 mt-1">Mood + language + time + platform → 3 films, with reasons.</p>
+        </div>
+        <Link href="/tonight" className="btn-primary">Pick for me</Link>
+      </section>
+
+      <HomeRows trending={trending} theatres={theatres} ott={ott} coming={coming} />
 
       <section className="mt-10 card p-6 flex flex-wrap items-center gap-4 justify-between" aria-label="2027 release slate">
         <div>
@@ -102,15 +115,11 @@ export default async function HomePage() {
         </p>
       </section>
 
+      {news.length > 0 && (
       <section className="mt-12" aria-label="Latest official updates">
         <h2 className="font-display text-2xl">Latest official updates</h2>
         <p className="text-sm opacity-70 mt-1">Official studio, distributor and verified sources only — each with link and timestamp.</p>
         <div className="mt-4 grid sm:grid-cols-2 gap-4">
-          {news.length === 0 && (
-            <p className="card p-5 text-sm" role="status">
-              No verified updates yet. The news refresh job publishes items here once an official source is connected — nothing is invented.
-            </p>
-          )}
           {news.map((n) => (
             <article key={n.id} className="card p-5">
               <a href={n.url} className="font-semibold hover:text-amber">{n.title}</a>
@@ -127,6 +136,7 @@ export default async function HomePage() {
           ))}
         </div>
       </section>
+      )}
     </div>
   );
 }

@@ -39,20 +39,51 @@ Data-integrity rules are enforced in code, not just documented:
   catalogue, flagged `pinned`, and sorted first in Home → Trending (hero
   "Trending #1"), ahead of trending-score ranking. Sample mode has no pin
   (no fake sample version of a real film).
-- **YouTube trailer link on every film:** the movie page embeds the best
-  YouTube video TMDB lists (official Trailer → Trailer → official
-  Teaser → Teaser → Clip) with a "Watch trailer/teaser on YouTube"
-  button. Films with no TMDB video — and catalogue cards, which don't
-  make a videos call per film — link to an honestly labelled YouTube
-  search ("Find trailer on YouTube", `"<title> <year> official
-  trailer"`). Video ids are never invented; sample titles only ever get
-  the search link. `/api/movies` carries `trailerUrl`, `trailerType`
-  (`official`|`search`), `youtubeKey` and `trailerVideoType` per film.
+- **Embedded trailers only:** the movie page embeds the best YouTube
+  video TMDB lists (official Trailer → Trailer → official Teaser →
+  Teaser → Clip); cards open the same embed in a modal, resolved lazily
+  via `/api/movies/[id]/trailer` when they scroll into view. There are
+  **no YouTube search-link fallbacks** — when TMDB lists no video the
+  trailer button is hidden and the detail page says so. Video ids are
+  never invented; sample titles never get a trailer button.
+  `/api/movies` carries `trailerUrl` (watch URL or `null`),
+  `trailerType` (`official`|`null`), `youtubeKey`, `trailerVideoType`.
+- **Trustworthy ratings:** every film carries TMDB `voteCount`. Ratings
+  display as `★ 7.8 (12.3k votes)`; below `MIN_VOTES` (default **50**,
+  one constant in `lib/config.js` — change it there) the UI shows
+  "Not enough ratings" instead of a score. Unreleased films show no
+  rating at all — just the release date with a countdown
+  ("Releases 12 Jan 2027 · in 12 days"), or "Date to be announced"
+  when TMDB has no exact date.
+- **Preferences:** visitors pick languages + OTT services once
+  (homepage picker); the choice saves in the browser (`localStorage`)
+  and filters homepage rows (OTT checked against India provider data
+  enriched server-side; unchecked films are never hidden as
+  "unavailable"; theatres/coming-soon filter by language only).
+  Reset shows everything. Signed-in users also get favourite languages
+  mirrored to their profile. Homepage rows cap at 10 with "View all".
+- **Cards:** watchlist bookmark toggle, OTT platform logos (India,
+  TMDB/JustWatch, top 3, hidden when unknown), and prominent
+  "🎟 Book tickets" BookMyShow + District links on now-in-theatres
+  films (exact pages where verified, listings otherwise — no
+  showtimes invented).
+- **What should I watch tonight?** (`/tonight`): mood, language,
+  runtime and platform → 3 suggestions with reasons from real data,
+  reshuffle for 3 more; defaults from saved preferences.
+- **Calendar reminders:** "📅 Add to calendar (.ics)" on upcoming and
+  movie pages downloads a valid all-day iCalendar release event —
+  only when an exact release date is known.
+- **Browse by era** (`/eras`): most-voted films per decade from the
+  1910s to the 2020s (TMDB discover, failure-tolerant) with a
+  highlight film and defining genres per decade.
+- **Last updated** in the header shows a real date + time (IST) from
+  the catalogue build / last state change, refreshed by polling;
+  "Latest official updates" only renders when verified news exists.
 - **2027 Release Slate:** in live mode, announced films with 2027
   release dates are fetched from TMDB discover (popularity order, two
   pages ≈ 40 films, failure-tolerant) and merged into the catalogue
   flagged `slate2027`. They appear month-by-month at
-  `/upcoming#slate-2027` (count, countdown, Remind me, trailer link),
+  `/upcoming#slate-2027` (count, countdown, Remind me, embedded trailer, .ics calendar),
   linked from the nav and a Home banner, and in the Library year filter
   (2027). In sample mode the slate derives from sample titles dated
   2027, clearly labelled — no 2027 titles/dates are fabricated.
@@ -161,9 +192,11 @@ or `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` /
 
 ## Features (spec checklist)
 
-- [x] **Home** — trending, now in theatres, new on OTT, coming soon,
-      latest official updates, search
-- [x] **Upcoming** — release calendar, posters, YouTube trailer links,
+- [x] **Home** — trending, now in theatres, new on OTT, coming soon
+      (rows capped at 10 + View all, filtered by saved language/OTT
+      preferences), tonight picker, latest official updates (only when
+      verified news exists), search
+- [x] **Upcoming** — release calendar, posters, embedded trailers, .ics reminders,
       cast/crew, live countdown, "Remind me", plus the **2027 Release
       Slate** (announced 2027 films from TMDB, grouped by month)
 - [x] **Library** — search + filters: decade, year (incl. 2027 slate),
@@ -172,10 +205,11 @@ or `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` /
       via `/search/person` + movie credits — TMDB list items carry no
       cast — grouped under "Movies with <actor>", with actor/title
       autocomplete in the home and library search bars)
-- [x] **Movie page** — synopsis, cast & crew, YouTube trailer embed +
-      "Watch/Find trailer on YouTube" button on every film (official
-      TMDB video when listed, honest YouTube search otherwise; sample
-      mode search-only, no fake embeds), sourced trivia, related films,
+- [x] **Movie page** — synopsis, cast & crew, embedded official trailer
+      (button hidden when TMDB lists none; no search links), vote-count
+      ratings / "Not enough ratings", release countdowns, book-tickets
+      links in theatres, .ics calendar reminder, sourced trivia,
+      related films,
       news timeline
 - [x] **Where to Watch** — stream / rent / buy split for every film, plus
       Chennai theatre list + live showtime links (BookMyShow / District)
@@ -266,8 +300,12 @@ lib/
                       trending title (Irandu Vaanam)
   chennai-theatres.js Chennai theatre list attached to every movie +
                       live showtime links (BookMyShow / District)
-  trailers.js         YouTube trailer links for every film (official
-                      TMDB video or honest search fallback) + 2027 flag
+  config.js           MIN_VOTES (50) + homepage row limit — change here
+  movie-display.js    rating/release/last-updated display rules
+  preferences.js      language/OTT preference filtering helpers
+  tonight.js          "watch tonight" scoring + reasons
+  ics.js              .ics release-reminder generation
+  trailers.js         embedded-trailer data (official TMDB video only)
   sample-data.js      labelled fictional catalogue (sample mode)
   search.js           inverted-index search + filters
   store.js            repository: PostgreSQL (DATABASE_URL) or in-memory;
@@ -312,8 +350,8 @@ Typesense, or the PostgreSQL full-text index defined in `db/schema.sql`.
   the quota is exhausted the UI says translation is unavailable instead
   of guessing.
 - Trailers embed only YouTube videos returned by TMDB for that film
-  (official Trailer preferred). Every other film links to a labelled
-  YouTube search instead of a guessed video; sample mode is search-only.
+  (official Trailer preferred); no video on TMDB means no button —
+  never a guessed video or search link. Sample titles have no trailer.
 - The 2027 slate shows the ~40 most popular dated-2027 films TMDB lists
   (two discover pages); it is not every announced 2027 film, and dates
   can move as studios reschedule.

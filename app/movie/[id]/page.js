@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMovie, getRelated } from '@/lib/catalog';
-import { Poster, MovieCard, SampleBadge, Attribution, ChennaiTheatres, TrailerLink, formatDate, formatDateTime } from '@/components/ui';
-import { MovieActions, Countdown } from '@/components/client';
+import { Poster, MovieCard, SampleBadge, Attribution, ChennaiTheatres, RatingLabel, ReleaseLabel, BookTickets, formatDate, formatDateTime } from '@/components/ui';
+import { hasExactReleaseDate, isUnreleased } from '@/lib/movie-display';
+import { MovieActions } from '@/components/client';
 import { Reviews } from '@/components/reviews';
 
 export const dynamic = 'force-dynamic';
@@ -27,19 +28,34 @@ export default async function MoviePage({ params }) {
           <p className="opacity-70 mt-2">
             {movie.year} · {movie.language} · {movie.country}
             {movie.runtime ? ` · ${movie.runtime} min` : ''}
-            {movie.rating != null ? ` · ★ ${movie.rating.toFixed(1)}` : ''}
+            {!isUnreleased(movie) && <> · <RatingLabel movie={movie} /></>}
           </p>
           <div className="flex flex-wrap gap-2 mt-3">
             {movie.genres.map((g) => <span key={g} className="chip">{g}</span>)}
             <span className="chip capitalize">{movie.status.replace('-', ' ')}</span>
-            {movie.status === 'upcoming' && (
+            {isUnreleased(movie) && (
               <span className="chip !border-amber text-amber">
-                <Countdown releaseDate={movie.releaseDate} /> · {formatDate(movie.releaseDate)}{movie.sample ? ' (sample date)' : ''}
+                <ReleaseLabel movie={movie} />
               </span>
             )}
           </div>
           <p className="mt-4 leading-relaxed">{movie.synopsis || 'Synopsis not available yet.'}</p>
-          <div className="mt-5"><MovieActions movieId={movie.id} upcoming={movie.status === 'upcoming'} /></div>
+          {movie.status === 'now-playing' && (
+            <p className="mt-5"><BookTickets movie={movie} /></p>
+          )}
+          {isUnreleased(movie) && (
+            <p className="mt-5 flex flex-wrap items-center gap-3">
+              {hasExactReleaseDate(movie) ? (
+                <a href={`/api/movies/${movie.id}/calendar`} download className="btn-ghost text-sm"
+                  aria-label={`Download a calendar reminder for ${movie.title}'s release`}>
+                  📅 Add to calendar (.ics)
+                </a>
+              ) : (
+                <span className="text-sm opacity-70">📅 Calendar reminder available once the release date is announced.</span>
+              )}
+            </p>
+          )}
+          <div className="mt-5"><MovieActions movieId={movie.id} upcoming={isUnreleased(movie)} /></div>
         </div>
       </div>
 
@@ -70,14 +86,11 @@ export default async function MoviePage({ params }) {
             </p>
           </div>
         )}
-        <p className="mt-4">
-          <TrailerLink movie={movie} className="btn-primary text-sm" />
-          {movie.trailerType === 'search' && (
-            <span className="block text-xs opacity-60 mt-2">
-              Opens a YouTube search for “{movie.title} {movie.year} official trailer”.
-            </span>
-          )}
-        </p>
+        {movie.trailer?.youtubeId && (
+          <p className="text-xs opacity-60 mt-3">
+            Official video via TMDB, embedded from YouTube (privacy-enhanced domain).
+          </p>
+        )}
       </section>
 
       <div className="grid md:grid-cols-2 gap-8 mt-10">

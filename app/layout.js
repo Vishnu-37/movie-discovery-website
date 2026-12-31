@@ -7,7 +7,8 @@ const limelight = Limelight({ subsets: ['latin'], weight: '400', variable: '--fo
 import { ThemeToggle, LiveUpdates } from '@/components/client';
 import { AccountMenu } from '@/components/auth';
 import { Attribution, SampleBadge } from '@/components/ui';
-import { dataMode } from '@/lib/catalog';
+import { dataMode, catalogUpdatedAt } from '@/lib/catalog';
+import { loadState, store } from '@/lib/store';
 
 export const metadata = {
   title: 'Movie Discovery — from early cinema to upcoming releases',
@@ -20,13 +21,20 @@ const NAV = [
   ['/upcoming#slate-2027', '2027 Slate'],
   ['/library', 'Library'],
   ['/languages', 'Languages'],
+  ['/eras', 'Eras'],
+  ['/tonight', 'Tonight?'],
   ['/people', 'People'],
   ['/where-to-watch', 'Where to Watch'],
   ['/watchlist', 'My List'],
 ];
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
   const sample = dataMode() === 'sample';
+  await loadState();
+  // Real server timestamp for "Last updated" (catalogue build or last
+  // state change, whichever is newer) — never a dash.
+  const initialLastUpdated = [catalogUpdatedAt(), store.lastUpdated]
+    .filter(Boolean).sort().pop() || new Date().toISOString();
   return (
     <html lang="en" className={`dark ${karla.variable} ${limelight.variable}`} suppressHydrationWarning>
       <body>
@@ -44,7 +52,7 @@ export default function RootLayout({ children }) {
               ))}
             </nav>
             <div className="ml-auto flex items-center gap-3">
-              <span className="hidden lg:inline"><LiveUpdates /></span>
+              <span className="hidden lg:inline"><LiveUpdates initialLastUpdated={initialLastUpdated} /></span>
               <ThemeToggle />
               <AccountMenu />
             </div>

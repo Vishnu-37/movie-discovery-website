@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { LIVE_SHOWTIMES_NOTE, liveShowtimeLinks } from '@/lib/chennai-theatres';
+import { ratingLabel, releaseLabel, isUnreleased } from '@/lib/movie-display';
+import { TrailerButton, WatchlistButton, OttLogos } from './card-extras';
 
 export function SampleBadge({ className = '' }) {
   return (
@@ -36,45 +38,81 @@ export function Poster({ movie, className = 'aspect-[2/3] w-full' }) {
 }
 
 /**
- * YouTube trailer link for a film. Official TMDB video when known
- * ("Watch trailer on YouTube"), otherwise an honest YouTube search
- * ("Find trailer on YouTube"). Opens in a new tab.
+ * TMDB rating with vote count ("★ 7.8 (1.2k votes)"), or
+ * "Not enough ratings" below MIN_VOTES (lib/config.js).
+ * Unreleased films show no rating at all.
  */
-export function TrailerLink({ movie, className = 'text-xs font-semibold text-amber hover:underline', compact = false }) {
-  if (!movie.trailerUrl) return null;
-  const official = movie.trailerType === 'official';
-  const kind = (movie.trailerVideoType || 'Trailer').toLowerCase();
-  const label = compact
-    ? '▶ Trailer'
-    : official
-      ? `▶ Watch ${kind} on YouTube`
-      : '▶ Find trailer on YouTube';
+export function RatingLabel({ movie, className = '' }) {
+  const label = ratingLabel(movie);
+  if (!label) return null;
+  return <span className={className}>{label}</span>;
+}
+
+/** Release date + countdown for unreleased films, or "Date to be announced". */
+export function ReleaseLabel({ movie, className = '' }) {
+  const label = releaseLabel(movie);
+  if (!label) return null;
   return (
-    <a
-      href={movie.trailerUrl}
-      target="_blank"
-      rel="noreferrer"
-      className={className}
-      aria-label={official
-        ? `Watch the ${kind} for ${movie.title} on YouTube`
-        : `Find a trailer for ${movie.title} on YouTube (search)`}
-    >
-      {label}
-    </a>
+    <span className={className}>
+      {label}{movie.sample && label !== 'Date to be announced' ? ' (sample date)' : ''}
+    </span>
+  );
+}
+
+/**
+ * "🎟 Book tickets" for films now in theatres: BookMyShow (Chennai) and
+ * District links (exact pages where verified, listings otherwise).
+ * No showtimes are published or invented here.
+ */
+export function BookTickets({ movie, compact = false }) {
+  if (movie.status !== 'now-playing') return null;
+  const links = liveShowtimeLinks(movie);
+  if (compact) {
+    return (
+      <span className="inline-flex flex-wrap gap-x-3 gap-y-1">
+        <a href={links.bookMyShow} target="_blank" rel="noreferrer"
+          className="text-xs font-bold text-amber hover:underline"
+          aria-label={`Book tickets for ${movie.title} on BookMyShow (Chennai)`}>
+          🎟 Book tickets
+        </a>
+        <a href={links.district} target="_blank" rel="noreferrer"
+          className="text-xs font-semibold opacity-80 hover:text-amber hover:underline"
+          aria-label={`Book tickets for ${movie.title} on District (Chennai)`}>
+          District
+        </a>
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex flex-wrap gap-2">
+      <a href={links.bookMyShow} target="_blank" rel="noreferrer" className="btn-primary text-sm"
+        aria-label={`Book tickets for ${movie.title} on BookMyShow (Chennai)`}>
+        🎟 Book tickets — BookMyShow
+      </a>
+      <a href={links.district} target="_blank" rel="noreferrer" className="btn-ghost text-sm"
+        aria-label={`Book tickets for ${movie.title} on District (Chennai)`}>
+        🎟 District
+      </a>
+    </span>
   );
 }
 
 export function MovieCard({ movie }) {
+  const unreleased = isUnreleased(movie);
   return (
     <div className="movie-card group shrink-0 w-36 sm:w-44">
-      <Link href={`/movie/${movie.id}`} className="block" aria-label={`${movie.title} (${movie.year})`}>
+      <Link href={`/movie/${movie.id}`} className="block" aria-label={`${movie.title} (${movie.year || 'year TBA'})`}>
         <Poster movie={movie} />
         <div className="px-3 pt-2">
           <p className="font-semibold text-sm leading-tight group-hover:text-amber">{movie.title}</p>
           <p className="text-xs opacity-70 mt-0.5">
-            {movie.year} · {movie.language}
-            {movie.rating != null && <> · ★ {movie.rating.toFixed(1)}</>}
+            {movie.year || 'Year TBA'} · {movie.language}
           </p>
+          {unreleased ? (
+            <p className="text-xs font-semibold text-amber mt-1"><ReleaseLabel movie={movie} /></p>
+          ) : (
+            <p className="text-xs opacity-80 mt-1"><RatingLabel movie={movie} /></p>
+          )}
           {movie.matchedActor && (
             <p className="text-xs font-semibold text-amber mt-1">
               with {movie.matchedActor.name}
@@ -84,7 +122,14 @@ export function MovieCard({ movie }) {
           {movie.sample && <SampleBadge className="mt-1.5" />}
         </div>
       </Link>
-      <p className="px-3 pb-3 pt-1"><TrailerLink movie={movie} compact /></p>
+      <div className="px-3 pb-3 pt-1.5 space-y-1.5">
+        <OttLogos movie={movie} />
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <TrailerButton movie={movie} compact />
+          <WatchlistButton movie={movie} />
+        </p>
+        <BookTickets movie={movie} compact />
+      </div>
     </div>
   );
 }
@@ -189,6 +234,6 @@ export function Attribution() {
 }
 
 export const formatDate = (iso) =>
-  iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Date TBA';
+  iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Date to be announced';
 export const formatDateTime = (iso) =>
   iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
