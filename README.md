@@ -209,6 +209,24 @@ or `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` /
       directory with name search, review author names link to profiles,
       "My profile" in the account menu. Public APIs never expose email,
       password hash or googleId
+- [x] **Profile optimization** — editable own profile
+      (`PATCH /api/users/me`: display name, bio ≤280 chars with counter,
+      city, favourite language/genre chips, avatar-colour + banner
+      presets — whitelisted, sanitised, email/role immutable), profile
+      completeness meter with checklist nudges, hero header with banner/
+      bio/favourites/share-profile (Web Share + copy link), stats incl.
+      average rating given, tabs (Reviews / Ratings with posters /
+      Followers / Following / Activity / About), top-rated films,
+      suggested people (shared favourites, then most-followed; excludes
+      self + already-following) on own profile and `/people`, bio/
+      favourite chips on people cards, empty states with CTAs and
+      skeleton loading. Performance: one-pass follower/review counts
+      (no per-user scans), trimmed people-card payloads, paginated
+      reviews/ratings/followers/following (`?limit=&offset=`, default
+      20, max 50) with Load-more, lazy poster/avatar images,
+      server-rendered profile header, short public cache for anonymous
+      profile/people APIs (`private, no-store` when signed in), and
+      OpenGraph/Twitter/canonical metadata per profile
 - [x] **Films by language** — `/languages` separate lists for Tamil,
       Telugu, Hindi, Malayalam, Kannada, English (plus Bengali/Marathi/
       Punjabi/others when present) with counts, poster cards + trailer
@@ -252,7 +270,9 @@ lib/
   store.js            repository: PostgreSQL (DATABASE_URL) or in-memory;
                       admin env bootstrap + legacy demo removal
   translate.js        MyMemory translation (detect/chunk), server-side
-  profiles.js         public profile/people payloads (privacy-safe)
+  profiles.js         public profile/people payloads (privacy-safe,
+                      paginated, one-pass counts, suggestions)
+  profile-options.js  favourite languages/genres + avatar/banner presets
   languages.js        language sections + shared Library pool
   session.js          session cookie options (set/clear always match)
   google.js / email.js  Google OAuth helpers / reset email (Resend/SMTP)

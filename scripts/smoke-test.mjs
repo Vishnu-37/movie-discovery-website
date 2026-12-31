@@ -454,6 +454,76 @@ try {
     reviewsWithAuthor.json.reviews[0].authorId === reviewerId &&
     !JSON.stringify(reviewsWithAuthor.json).includes('@example.com'));
 
+  // Profile optimization: editable profile + completeness + pagination
+  const patchAnon = await req('/api/users/me', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bio: 'hi' }) });
+  check('edit profile requires sign-in', patchAnon.status === 401);
+  const patchOther = await req('/api/users/me', { method: 'PATCH', headers: auth, body: JSON.stringify({ id: secondId, bio: 'hijack' }) });
+  check('cannot edit another user profile (403)', patchOther.status === 403);
+  const patchBioLong = await req('/api/users/me', { method: 'PATCH', headers: auth, body: JSON.stringify({ bio: 'x'.repeat(281) }) });
+  check('bio over 280 chars rejected', patchBioLong.status === 400);
+  const patchBadStyle = await req('/api/users/me', { method: 'PATCH', headers: auth, body: JSON.stringify({ avatarStyle: 'neon-hack' }) });
+  check('unknown avatar style rejected', patchBadStyle.status === 400);
+  const patched = await req('/api/users/me', { method: 'PATCH', headers: auth, body: JSON.stringify({
+    name: 'Test Reviewer', bio: '<script>alert(1)</script>Chennai film lover, first-day-first-show!',
+    location: 'Chennai', favouriteLanguages: ['Tamil', 'English', 'Klingon'],
+    favouriteGenres: ['Drama', 'Thriller'], avatarStyle: 'teal', bannerStyle: 'ocean',
+    role: 'admin', email: 'evil@example.com',
+  }) });
+  check('edit own profile: saved, HTML stripped, chips whitelisted, role/email immutable',
+    patched.status === 200 && patched.json.profile.bio.includes('Chennai film lover') &&
+    !patched.json.profile.bio.includes('<') && !patched.json.profile.bio.includes('script>') &&
+    JSON.stringify(patched.json.profile.favouriteLanguages) === '["Tamil","English"]' &&
+    patched.json.profile.avatarStyle === 'teal' && patched.json.profile.bannerStyle === 'ocean' &&
+    patched.json.user.role === 'user' && patched.json.user.email === 'reviewer@example.com');
+  check('completeness meter: percent + checklist items',
+    typeof patched.json.completeness.percent === 'number' && patched.json.completeness.percent >= 70 &&
+    patched.json.completeness.items.some((i) => i.key === 'bio' && i.done) &&
+    patched.json.completeness.items.some((i) => i.key === 'follow'));
+  const richProfile = await req(`/api/users/${reviewerId}`);
+  check('rich public profile: bio/location/favourites/avg/top-rated/activity, still private-safe',
+    richProfile.json.profile.bio.includes('Chennai film lover') &&
+    richProfile.json.profile.location === 'Chennai' &&
+    richProfile.json.profile.avgRatingGiven >= 1 &&
+    richProfile.json.ratings.length >= 1 && richProfile.json.topRated.length >= 1 &&
+    Array.isArray(richProfile.json.activity) &&
+    richProfile.json.completeness === null &&
+    !JSON.stringify(richProfile.json).includes('@example.com') &&
+    !JSON.stringify(richProfile.json).includes('passwordHash') &&
+    !JSON.stringify(richProfile.json).includes('googleId'));
+  check('anonymous profile response is briefly cacheable',
+    /public/.test(richProfile.headers.get('cache-control') || ''));
+  const richProfileSelf = await req(`/api/users/${reviewerId}`, { headers: { Cookie: cookie } });
+  check('own profile: completeness + suggestions, private cache',
+    richProfileSelf.json.completeness.percent >= 70 &&
+    Array.isArray(richProfileSelf.json.suggestions) &&
+    !richProfileSelf.json.suggestions.some((x) => x.id === reviewerId) &&
+    /private/.test(richProfileSelf.headers.get('cache-control') || ''));
+  const paged = await req(`/api/users/${reviewerId}?limit=1&offset=0`);
+  check('profile pagination: limit honoured + totals/hasMore metadata',
+    paged.json.reviews.length <= 1 && paged.json.pagination.limit === 1 &&
+    paged.json.pagination.reviews.total >= 1 &&
+    typeof paged.json.pagination.followers.hasMore === 'boolean');
+  const peopleCards = await req('/api/people?q=chennai');
+  check('people search matches location; cards trimmed with bio + favourite languages',
+    peopleCards.json.people.some((x) => x.id === reviewerId &&
+      x.bio.includes('Chennai film lover') && x.favouriteLanguages.includes('Tamil') &&
+      !('watchlistCount' in x) && !('email' in x)));
+  await req(`/api/users/${secondId}/follow`, { method: 'POST', headers: auth });
+  const peopleSignedIn = await req('/api/people', { headers: { Cookie: cookie } });
+  check('suggestions exclude self and already-following',
+    Array.isArray(peopleSignedIn.json.suggestions) &&
+    !peopleSignedIn.json.suggestions.some((x) => x.id === reviewerId || x.id === secondId));
+  await req(`/api/users/${secondId}/follow`, { method: 'DELETE', headers: auth });
+  const richPage = await req(`/profile/${reviewerId}`, { headers: { Cookie: cookie } });
+  check('profile page: hero bio/favourites/tabs/completeness/edit + OG/canonical metadata',
+    richPage.status === 200 && richPage.text.includes('Chennai film lover') &&
+    richPage.text.includes('Profile ') && richPage.text.includes('% complete') &&
+    richPage.text.includes('Edit profile') && richPage.text.includes('Top-rated by') &&
+    richPage.text.includes('Share profile') &&
+    richPage.text.includes('property="og:title"') &&
+    richPage.text.includes('rel="canonical"') &&
+    !richPage.text.includes('reviewer@example.com'));
+
   // Separate lists by language
   const languagesPage = await req('/languages');
   const poolMovies = moviesApi.json.movies.filter((m) => m.status !== 'upcoming' || m.slate2027);
