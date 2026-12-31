@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMovie, getRelated } from '@/lib/catalog';
-import { Poster, MovieCard, SampleBadge, Attribution, formatDate, formatDateTime } from '@/components/ui';
+import { Poster, MovieCard, SampleBadge, Attribution, ChennaiShowtimes, formatDate, formatDateTime } from '@/components/ui';
 import { MovieActions, Countdown } from '@/components/client';
 
 export const dynamic = 'force-dynamic';
@@ -86,29 +86,27 @@ export default async function MoviePage({ params }) {
 
         <section aria-label="Where to watch in India">
           <h2 className="font-display text-2xl">Where to watch (India)</h2>
-          {movie.status === 'now-playing' ? (
-            <ul className="mt-3 space-y-2 text-sm">
-              <li className="font-semibold text-amber">In theatres {movie.sample && '(sample listings)'}</li>
-              {(movie.cinemas || []).map((c) => (
-                <li key={c.name}>{c.name} · {c.distanceKm} km · {c.shows.join(' · ')}{' '}
-                  <a href={c.bookingUrl} className="text-amber font-semibold">Book</a></li>
-              ))}
-            </ul>
-          ) : (
-            <dl className="mt-3 space-y-3 text-sm">
-              {['stream', 'rent', 'buy'].map((kind) => (
-                <div key={kind}>
-                  <dt className="label capitalize">{kind}</dt>
-                  <dd>{india[kind]?.length ? india[kind].join(', ') : <span className="opacity-50">Not available in India</span>}
-                    {movie.sample && india[kind]?.length ? <SampleBadge className="ml-2" /> : null}</dd>
-                </div>
-              ))}
-            </dl>
+          {movie.status === 'now-playing' && (
+            <p className="mt-3 text-sm font-semibold text-amber">In theatres now — see Chennai theatres &amp; showtimes below.</p>
           )}
+          <dl className="mt-3 space-y-3 text-sm">
+            {['stream', 'rent', 'buy'].map((kind) => (
+              <div key={kind}>
+                <dt className="label capitalize">{kind}</dt>
+                <dd>{india[kind]?.length ? india[kind].join(', ') : <span className="opacity-50">Not available in India</span>}
+                  {movie.sample && india[kind]?.length ? <SampleBadge className="ml-2" /> : null}</dd>
+              </div>
+            ))}
+          </dl>
           <Link href="/where-to-watch" className="text-sm font-semibold text-amber mt-3 inline-block">All countries →</Link>
           <div className="mt-4"><Attribution /></div>
         </section>
       </div>
+
+      <section className="mt-10" aria-label="Chennai theatres and showtimes">
+        <h2 className="font-display text-2xl">Chennai theatres &amp; showtimes</h2>
+        <ChennaiShowtimes movie={movie} />
+      </section>
 
       <section className="mt-10" aria-label="Trivia">
         <h2 className="font-display text-2xl">Trivia</h2>

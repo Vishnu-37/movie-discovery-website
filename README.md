@@ -27,7 +27,17 @@ Data-integrity rules are enforced in code, not just documented:
 - Release dates and availability are never invented; sample values are
   always badged "Sample data".
 - Theatre listings are labelled sample data until a licensed showtimes
-  provider is connected (`SHOWTIMES_API_KEY` placeholder).
+  provider is connected (`SHOWTIMES_API_KEY` placeholder). Every movie
+  shows **Chennai theatres & showtimes** (real, well-known Chennai cinema
+  names/areas from `lib/chennai-theatres.js`) with deterministic
+  **sample showtimes**, badged "Sample showtimes — live Chennai listings
+  appear once a licensed showtimes provider is connected" on the movie
+  page and Where to Watch; booking links are labelled sample placeholders.
+- **Pinned trending title:** in live TMDB mode, *Irandu Vaanam* (TMDB id
+  1318314, `PINNED_TMDB_ID` in `lib/tmdb.js`) is always fetched into the
+  catalogue, flagged `pinned`, and sorted first in Home → Trending (hero
+  "Trending #1"), ahead of trending-score ranking. Sample mode has no pin
+  (no fake sample version of a real film).
 
 ## Run locally
 
@@ -101,9 +111,9 @@ See `.env.example`. Summary: `TMDB_API_KEY` / `TMDB_READ_ACCESS_TOKEN`
 - [x] **Movie page** — synopsis, cast & crew, official YouTube trailer
       embed (TMDB videos; labelled placeholder in sample mode), sourced
       trivia, related films, news timeline
-- [x] **Where to Watch** — stream / rent / buy split, "In theatres" with
-      cinemas + booking links, default country **India**, country selector,
-      TMDB/JustWatch attribution
+- [x] **Where to Watch** — stream / rent / buy split for every film, plus
+      Chennai theatres & labelled sample showtimes for all movies, default
+      country **India**, country selector, TMDB/JustWatch attribution
 - [x] **User features** — sign up / log in (scrypt-hashed passwords,
       httpOnly session cookie), watchlist, star ratings, trailer + OTT
       alerts, release reminders
@@ -130,7 +140,10 @@ components/           ui.js (server-safe), client.js / where-watch.js /
 lib/
   catalog.js          single data entry point: TMDB live vs sample, admin
                       overrides applied
-  tmdb.js             server-only TMDB client (keys from env)
+  tmdb.js             server-only TMDB client (keys from env), pinned
+                      trending title (Irandu Vaanam)
+  chennai-theatres.js Chennai theatre list + deterministic sample
+                      showtimes attached to every movie
   sample-data.js      labelled fictional catalogue (sample mode)
   search.js           inverted-index search + filters
   store.js            repository: PostgreSQL (DATABASE_URL) or in-memory
@@ -148,8 +161,9 @@ Typesense, or the PostgreSQL full-text index defined in `db/schema.sql`.
 
 - **Sample mode until a TMDB key is added** — fictional catalogue, clearly
   labelled. Adding the key in Railway variables is the only step to go live.
-- **Showtimes** are labelled sample listings until a licensed provider is
-  connected; booking links are placeholders in sample mode.
+- **Showtimes** are labelled sample listings (Chennai theatres, sample
+  times) until a licensed provider is connected; booking links are
+  labelled sample placeholders.
 - **News feed**: no official-source integration yet — sample placeholders in
   sample mode, empty (never invented) in live mode until a source connects.
 - **Persistence**: with `DATABASE_URL` (Railway PostgreSQL) user/admin

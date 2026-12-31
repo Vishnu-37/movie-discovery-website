@@ -6,7 +6,11 @@ export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
   const [movies, news] = await Promise.all([getCatalog(), getNewsFeed()]);
-  const trending = [...movies].sort((a, b) => (b.trendingScore || 0) - (a.trendingScore || 0)).slice(0, 10);
+  // Pinned title (Irandu Vaanam in live TMDB mode) always leads Trending
+  // and the hero; the rest rank by trending score. No pin in sample mode.
+  const trending = [...movies]
+    .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (b.trendingScore || 0) - (a.trendingScore || 0))
+    .slice(0, 10);
   const theatres = movies.filter((m) => m.status === 'now-playing');
   const ott = movies.filter((m) => m.ottNew);
   const coming = movies.filter((m) => m.status === 'upcoming')

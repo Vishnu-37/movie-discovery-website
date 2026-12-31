@@ -43,6 +43,9 @@ try {
   const home = await req('/');
   check('home renders sections', home.status === 200 && home.text.includes('Trending') && home.text.includes('Now in theatres') && home.text.includes('Latest official updates'));
   check('home labels sample data + attribution', home.text.includes('Sample data') && home.text.includes('JustWatch'));
+  // Sample mode has no pinned title (the Irandu Vaanam pin is live-TMDB
+  // only); trending must still rank by score with Velvet City as hero.
+  check('home trending hero by score in sample mode (no pin)', home.text.includes('Trending #1:') && home.text.includes('Velvet City') && !home.text.includes('Irandu Vaanam'));
 
   const library = await req('/library');
   check('library renders filters', library.status === 200 && library.text.includes('Decade') && library.text.includes('found'));
@@ -60,12 +63,30 @@ try {
   check('movie page: cast, trivia+source, news, where-to-watch',
     movie.status === 200 && movie.text.includes('Cast') && movie.text.includes('Trivia') && movie.text.includes('News timeline') && movie.text.includes('In theatres'));
   check('movie page: no fake trailer embed in sample mode', !movie.text.includes('youtube-nocookie.com/embed'));
+  check('movie page: Chennai theatres + labelled sample showtimes',
+    movie.text.includes('Chennai theatres') && movie.text.includes('PVR VR Chennai') &&
+    movie.text.includes('Anna Nagar') && movie.text.includes('Sample showtimes') &&
+    movie.text.includes('licensed showtimes provider'));
+  // A released (not now-playing) film must also get Chennai showtimes,
+  // alongside its OTT stream/rent/buy info.
+  const released = await req('/movie/monsoon-letters');
+  check('released movie page: Chennai showtimes + OTT info',
+    released.status === 200 && released.text.includes('Chennai theatres') &&
+    released.text.includes('Sathyam Cinemas') && released.text.includes('Sample showtimes') &&
+    released.text.includes('stream'));
+  const moviesApi = await req('/api/movies');
+  check('catalog: every movie has 8 sample Chennai cinemas',
+    moviesApi.json?.movies?.length > 0 &&
+    moviesApi.json.movies.every((m) => m.cinemas?.length === 8 && m.cinemas.every((c) => c.sample === true && c.city === 'Chennai' && c.shows.length >= 3)));
 
   const upcoming = await req('/upcoming');
   check('upcoming: countdown + remind me', upcoming.status === 200 && upcoming.text.includes('to go') && upcoming.text.includes('Sample data'));
 
   const where = await req('/where-to-watch');
   check('where-to-watch: India default + stream/rent/buy', where.status === 200 && where.text.includes('India') && where.text.includes('stream'));
+  check('where-to-watch: Chennai theatres + sample showtimes labelling',
+    where.text.includes('Chennai theatres') && where.text.includes('PVR VR Chennai') &&
+    where.text.includes('Sample showtimes') && where.text.includes('licensed showtimes provider'));
 
   // Auth + user features
   const badLogin = await req('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'demo@moviediscovery.in', password: 'wrong' }) });

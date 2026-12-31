@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
+import { SAMPLE_SHOWTIMES_NOTE } from '@/lib/chennai-theatres';
 
 export function SampleBadge({ className = '' }) {
   return (
@@ -59,6 +60,66 @@ export function Section({ title, href, children }) {
       </div>
       <div className="mt-4 flex gap-4 overflow-x-auto pb-2 no-scrollbar">{children}</div>
     </section>
+  );
+}
+
+/**
+ * Chennai theatres & showtimes for a movie. Showtimes are sample data
+ * until a licensed provider is connected, and are labelled as such here
+ * every time they render. `compact` renders a collapsed <details> list
+ * (Where to Watch); otherwise a card grid (movie page).
+ */
+export function ChennaiShowtimes({ movie, compact = false }) {
+  const cinemas = movie.cinemas || [];
+  if (cinemas.length === 0) return null;
+  const list = (
+    <ul className={compact ? 'mt-2 space-y-2 text-sm' : 'mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4'}>
+      {cinemas.map((c) => (
+        <li key={c.name} className={compact ? '' : 'card p-4'}>
+          <p className="font-semibold text-sm">
+            {c.name}
+            <span className="block text-xs font-normal opacity-70">{c.area}, Chennai</span>
+          </p>
+          <p className="mt-2 flex flex-wrap gap-1.5" aria-label={`Sample showtimes at ${c.name}`}>
+            {c.shows.map((show) => (
+              <span key={show} className="chip">{show}</span>
+            ))}
+          </p>
+          <a
+            href={c.bookingUrl || '#'}
+            className="mt-2 inline-block text-xs font-semibold text-amber"
+            aria-label={`Book ${movie.title} at ${c.name} (sample booking link)`}
+          >
+            Book (sample link)
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+  if (compact) {
+    return (
+      <details className="mt-3">
+        <summary className="cursor-pointer text-sm font-semibold text-amber">
+          Chennai theatres &amp; showtimes{' '}
+          <span className="ml-1 inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber text-black">
+            Sample showtimes
+          </span>
+        </summary>
+        <p className="mt-2 text-xs opacity-70">{SAMPLE_SHOWTIMES_NOTE}</p>
+        {list}
+      </details>
+    );
+  }
+  return (
+    <div>
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        <span className="inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber text-black">
+          Sample showtimes
+        </span>
+        <span className="opacity-70">{SAMPLE_SHOWTIMES_NOTE}</span>
+      </p>
+      {list}
+    </div>
   );
 }
 

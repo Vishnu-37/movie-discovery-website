@@ -1,7 +1,8 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Poster, SampleBadge } from './ui';
+import { Poster, SampleBadge, ChennaiShowtimes } from './ui';
+import { SAMPLE_SHOWTIMES_NOTE } from '@/lib/chennai-theatres';
 
 const COUNTRIES = [
   { code: 'IN', name: 'India' },
@@ -30,10 +31,17 @@ export default function WhereWatch({ movies, sampleMode }) {
           </select>
         </div>
       </div>
-      {sampleMode && (
+      {sampleMode ? (
         <p className="mt-4 text-sm card p-4">
           <SampleBadge /> <span className="ml-2">Provider and cinema listings below are sample placeholders.
           Real availability (TMDB / JustWatch) and licensed showtimes appear once those services are connected.</span>
+        </p>
+      ) : (
+        <p className="mt-4 text-sm card p-4">
+          <span className="inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber text-black">
+            Sample showtimes
+          </span>{' '}
+          <span className="ml-1">{SAMPLE_SHOWTIMES_NOTE} Streaming availability is real TMDB / JustWatch data.</span>
         </p>
       )}
       <div className="mt-6 space-y-4">
@@ -48,29 +56,18 @@ export default function WhereWatch({ movies, sampleMode }) {
                 <Link href={`/movie/${m.id}`} className="font-display text-lg hover:text-amber">{m.title}</Link>
                 <span className="text-sm opacity-70"> ({m.year})</span>
                 {m.sample && <SampleBadge className="ml-2" />}
-                {inTheatres ? (
-                  <div className="mt-2">
-                    <p className="text-sm font-semibold text-amber">In theatres {sampleMode && '(sample listings)'}</p>
-                    <ul className="mt-1 space-y-1 text-sm">
-                      {(m.cinemas || []).map((c) => (
-                        <li key={c.name} className="flex flex-wrap gap-x-3">
-                          <span>{c.name} · {c.distanceKm} km</span>
-                          <span className="opacity-70">{c.shows.join(' · ')}</span>
-                          <a href={c.bookingUrl} className="text-amber font-semibold" aria-label={`Book ${m.title} at ${c.name} (sample link)`}>Book</a>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : (
-                  <dl className="mt-2 grid sm:grid-cols-3 gap-3 text-sm">
-                    {['stream', 'rent', 'buy'].map((kind) => (
-                      <div key={kind}>
-                        <dt className="label !mb-1 capitalize">{kind}</dt>
-                        <dd>{p[kind]?.length ? p[kind].join(', ') : <span className="opacity-50">Not available</span>}</dd>
-                      </div>
-                    ))}
-                  </dl>
+                {inTheatres && (
+                  <p className="mt-2 text-sm font-semibold text-amber">In theatres now</p>
                 )}
+                <dl className="mt-2 grid sm:grid-cols-3 gap-3 text-sm">
+                  {['stream', 'rent', 'buy'].map((kind) => (
+                    <div key={kind}>
+                      <dt className="label !mb-1 capitalize">{kind}</dt>
+                      <dd>{p[kind]?.length ? p[kind].join(', ') : <span className="opacity-50">Not available</span>}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <ChennaiShowtimes movie={m} compact />
               </div>
             </article>
           );
