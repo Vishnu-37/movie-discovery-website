@@ -5,6 +5,7 @@ import { spawn } from 'child_process';
 import crypto from 'crypto';
 import { detectLanguage, chunkText } from '../lib/translate.js';
 import { pickBestVideo, youtubeSearchUrl, withTrailer } from '../lib/trailers.js';
+import { pickPersonMatches, personCreditMovies, mergeMoviesById } from '../lib/search.js';
 import {
   store, createUser, createPasswordReset, resetPasswordWithToken,
   authenticate, findOrCreateGoogleUser, googleConfigured,
@@ -82,6 +83,61 @@ try {
   check('search decade filter', searchFilter.json?.results?.every((m) => m.decade === 1960) && searchFilter.json.count >= 1);
   const searchRating = await req('/api/search?minRating=8.8');
   check('search rating filter', searchRating.json?.results?.every((m) => m.rating >= 8.8));
+
+  // Actor-name search (sample mode: cast is on catalogue items; live mode
+  // resolves the person via TMDB /search/person + movie_credits because
+  // TMDB list items carry no cast).
+  const actorSearch = await req('/api/search?q=Asha%20Raman');
+  check('actor search returns that actor\'s films, tagged + grouped first',
+    actorSearch.json?.actor?.name === 'Asha Raman' && actorSearch.json.actorCount >= 1 &&
+    actorSearch.json.results.slice(0, actorSearch.json.actorCount)
+      .every((m) => m.matchedActor?.name === 'Asha Raman' &&
+        m.cast.some((c) => c.name === 'Asha Raman')));
+  const actorPartial = await req('/api/search?q=asha');
+  check('actor search: partial first name still matches',
+    actorPartial.json?.actor?.name === 'Asha Raman' && actorPartial.json.actorCount >= 1);
+  const actorLibrary = await req('/library?q=Asha%20Raman');
+  check('library: "Movies with <actor>" section + card badge',
+    actorLibrary.status === 200 && actorLibrary.text.includes('Movies with Asha Raman') &&
+    actorLibrary.text.includes('with Asha Raman'));
+  const suggest = await req('/api/search/suggest?q=asha');
+  check('search suggestions include actor names',
+    suggest.json?.suggestions?.includes('Asha Raman'));
+
+  // Pure-helper fixtures for the live TMDB actor path (no key needed).
+  const people = [
+    { id: 1, name: 'Vijay', popularity: 40, known_for_department: 'Acting' },
+    { id: 2, name: 'Vijay Sethupathi', popularity: 35, known_for_department: 'Acting' },
+    { id: 3, name: 'Vijay Deverakonda', popularity: 30, known_for_department: 'Acting' },
+    { id: 4, name: 'Rajinikanth', popularity: 45, known_for_department: 'Acting' },
+  ];
+  check('pickPersonMatches: exact mononym wins, other Vijays not merged',
+    pickPersonMatches(people, 'Vijay').map((p) => p.id).join() === '1' &&
+    pickPersonMatches(people, 'rajini')[0]?.id === 4 &&
+    pickPersonMatches(people, 'Vijay Sethupathi')[0]?.id === 2 &&
+    pickPersonMatches(people, 'zzzz').length === 0);
+  const creditMovies = personCreditMovies(
+    { id: 1, name: 'Vijay' },
+    [
+      { id: 10, title: 'Leo', character: 'Parthiban', popularity: 90, release_date: '2023-10-19' },
+      { id: 11, title: 'Old Film', character: 'Hero', popularity: 5, release_date: '1996-01-01' },
+      { id: 10, title: 'Leo', character: 'Parthiban', popularity: 80, release_date: '2023-10-19' },
+      { id: 12, title: 'Adult Entry', adult: true, popularity: 99 },
+      { id: 13, popularity: 99 },
+    ],
+    (credit) => ({ id: `tmdb-${credit.id}`, title: credit.title, cast: [] })
+  );
+  check('personCreditMovies: deduped, adult/untitled dropped, popular first, actor tagged',
+    creditMovies.length === 2 && creditMovies[0].id === 'tmdb-10' &&
+    creditMovies[0].matchedActor.name === 'Vijay' &&
+    creditMovies[0].cast[0].character === 'Parthiban');
+  const merged = mergeMoviesById(
+    [{ id: 'tmdb-10', title: 'Leo', cast: [] }, { id: 'tmdb-99', title: 'Other', cast: [] }],
+    creditMovies
+  );
+  check('mergeMoviesById: dedupes and enriches cast-less catalogue item with actor tag',
+    merged.length === 3 &&
+    merged.find((m) => m.id === 'tmdb-10')?.matchedActor?.name === 'Vijay');
 
   const movie = await req('/movie/velvet-city');
   check('movie page: cast, trivia+source, news, where-to-watch',

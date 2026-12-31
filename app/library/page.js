@@ -1,7 +1,8 @@
-import { getCatalog, dataMode, searchTmdb } from '@/lib/catalog';
-import { searchMovies, filterOptions } from '@/lib/search';
+import { getCatalog, dataMode, searchCatalog } from '@/lib/catalog';
+import { filterOptions } from '@/lib/search';
 import { libraryPool } from '@/lib/languages';
 import { MovieCard, EmptyState, SampleBadge } from '@/components/ui';
+import { SearchInput } from '@/components/search-input';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Library — Movie Discovery' };
@@ -16,21 +17,15 @@ export default async function LibraryPage({ searchParams }) {
     country: searchParams.country || '',
     minRating: searchParams.minRating || '',
   };
-  let catalog = await getCatalog();
-  // In live mode, a text search also queries TMDB directly so the library
-  // covers far more than the locally cached catalogue.
-  if (dataMode() === 'tmdb' && params.q) {
-    try {
-      const found = await searchTmdb(params.q);
-      const ids = new Set(catalog.map((m) => m.id));
-      catalog = [...catalog, ...found.filter((m) => !ids.has(m.id))];
-    } catch { /* local index still answers */ }
-  }
+  const catalog = await getCatalog();
   // Released films plus the announced 2027 slate, so the year filter
-  // includes 2027 and slate films are searchable here too.
-  const pool = libraryPool(catalog);
+  // includes 2027 and slate films are searchable here too. A text search
+  // matches titles and actor names: live mode also queries TMDB title
+  // search and the matched actor's movie credits (catalogue items carry
+  // no cast), merged/deduped with filters applied to both.
+  const { results, actor, actorMovies, otherMovies, pool } =
+    await searchCatalog(libraryPool(catalog), params, { libraryOnly: true });
   const options = filterOptions(pool);
-  const results = searchMovies(pool, params);
 
   const select = (name, label, values, suffix = '') => (
     <div>
@@ -42,15 +37,21 @@ export default async function LibraryPage({ searchParams }) {
     </div>
   );
 
+  const grid = (movies) => (
+    <div className="movies mt-4">
+      {movies.map((m) => <MovieCard key={m.id} movie={m} />)}
+    </div>
+  );
+
   return (
     <div className="pt-8">
       <h1 className="font-display text-3xl">Library {dataMode() === 'sample' && <SampleBadge className="align-middle ml-2" />}</h1>
-      <p className="opacity-70 mt-1">All released films — from the silent era to today — plus the announced 2027 slate. Search by title, cast or genre, then filter.</p>
+      <p className="opacity-70 mt-1">All released films — from the silent era to today — plus the announced 2027 slate. Search by title, actor or genre, then filter.</p>
 
       <form method="get" className="card p-4 mt-6 grid grid-cols-2 md:grid-cols-4 gap-3" role="search">
         <div className="col-span-2">
           <label className="label" htmlFor="f-q">Search</label>
-          <input id="f-q" name="q" defaultValue={params.q} className="input" placeholder="Title, actor, director…" />
+          <SearchInput id="f-q" name="q" defaultValue={params.q} placeholder="Title, actor, director…" />
         </div>
         {select('decade', 'Decade', options.decades, 's')}
         {select('year', 'Year', options.years)}
@@ -70,14 +71,26 @@ export default async function LibraryPage({ searchParams }) {
         </div>
       </form>
 
-      <p className="mt-6 text-sm opacity-70" role="status">{`${results.length} film${results.length === 1 ? '' : 's'} found`}</p>
+      <p className="mt-6 text-sm opacity-70" role="status">
+        {`${results.length} film${results.length === 1 ? '' : 's'} found`}
+        {actor && ` · including ${actorMovies.length} with ${actor.name}`}
+      </p>
       {results.length === 0 ? (
-        <div className="mt-4"><EmptyState title="No films match" body="Try a different search term or clear some filters." /></div>
-      ) : (
-        <div className="movies mt-4">
-          {results.map((m) => <MovieCard key={m.id} movie={m} />)}
-        </div>
-      )}
+        <div className="mt-4"><EmptyState title="No films match" body="Try a different title or actor name, or clear some filters." /></div>
+      ) : actor ? (
+        <>
+          <section aria-label={`Movies with ${actor.name}`} className="mt-2">
+            <h2 className="font-display text-2xl mt-4">Movies with {actor.name}</h2>
+            {grid(actorMovies)}
+          </section>
+          {otherMovies.length > 0 && (
+            <section aria-label="More results" className="mt-10">
+              <h2 className="font-display text-2xl">More results for “{params.q}”</h2>
+              {grid(otherMovies)}
+            </section>
+          )}
+        </>
+      ) : grid(results)}
     </div>
   );
 }

@@ -168,7 +168,10 @@ or `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` /
       Slate** (announced 2027 films from TMDB, grouped by month)
 - [x] **Library** — search + filters: decade, year (incl. 2027 slate),
       genre, language, country, rating (local inverted search index;
-      live mode also queries TMDB search)
+      live mode also queries TMDB title search **and actor-name search**
+      via `/search/person` + movie credits — TMDB list items carry no
+      cast — grouped under "Movies with <actor>", with actor/title
+      autocomplete in the home and library search bars)
 - [x] **Movie page** — synopsis, cast & crew, YouTube trailer embed +
       "Watch/Find trailer on YouTube" button on every film (official
       TMDB video when listed, honest YouTube search otherwise; sample

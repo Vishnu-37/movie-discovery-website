@@ -75,6 +75,12 @@ export function MovieCard({ movie }) {
             {movie.year} · {movie.language}
             {movie.rating != null && <> · ★ {movie.rating.toFixed(1)}</>}
           </p>
+          {movie.matchedActor && (
+            <p className="text-xs font-semibold text-amber mt-1">
+              with {movie.matchedActor.name}
+              {movie.matchedActor.character ? ` as ${movie.matchedActor.character}` : ''}
+            </p>
+          )}
           {movie.sample && <SampleBadge className="mt-1.5" />}
         </div>
       </Link>

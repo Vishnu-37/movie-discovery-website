@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getCatalog, getNewsFeed, dataMode } from '@/lib/catalog';
 import { MovieCard, Section, Poster, SampleBadge, formatDateTime } from '@/components/ui';
 import { groupMoviesByLanguage } from '@/lib/languages';
+import { SearchInput } from '@/components/search-input';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +48,7 @@ export default async function HomePage() {
 
       <form action="/library" method="get" className="mt-6 flex gap-3" role="search">
         <label className="sr-only" htmlFor="home-search">Search films, cast, genres</label>
-        <input id="home-search" name="q" className="input flex-1" placeholder="Search films, cast, genres, decades…" />
+        <SearchInput id="home-search" name="q" className="input flex-1" placeholder="Search films, actors, genres, decades…" />
         <button type="submit" className="btn-primary">Search</button>
       </form>
 
