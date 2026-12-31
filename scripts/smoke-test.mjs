@@ -170,6 +170,15 @@ try {
   check('forgot-password page renders email form',
     forgotPage.status === 200 && forgotPage.text.includes('Forgot your password?') &&
     forgotPage.text.includes('Send reset link'));
+  const privacyPage = await req('/privacy');
+  check('privacy page renders policy + contact + date, footer + login links',
+    privacyPage.status === 200 && privacyPage.text.includes('Privacy Policy') &&
+    privacyPage.text.includes('Last updated: 31 December 2026') &&
+    privacyPage.text.includes('vishnuvignesh239@gmail.com') &&
+    privacyPage.text.includes('Continue with Google') &&
+    privacyPage.text.includes('do not sell') &&
+    home.text.includes('href="/privacy"') && home.text.includes('Privacy Policy') &&
+    loginPage.text.includes('href="/privacy"'));
   const resetNoToken = await req('/reset-password');
   const resetWithToken = await req('/reset-password?token=smoke-token');
   check('reset-password page: missing-token state + new-password form',

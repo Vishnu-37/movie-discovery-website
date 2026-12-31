@@ -272,7 +272,11 @@ export function AuthForm({ googleEnabled = false }) {
         </button>
       </form>
 
-      <p className="text-sm text-center opacity-70 mt-5">
+      <p className="text-xs text-center opacity-60 mt-5">
+        By continuing, you agree to our{' '}
+        <Link href="/privacy" className="font-semibold text-amber hover:underline">Privacy Policy</Link>.
+      </p>
+      <p className="text-sm text-center opacity-70 mt-3">
         {mode === 'login' ? (
           <>New here?{' '}
             <button type="button" className="font-semibold text-amber hover:underline" onClick={() => switchMode('signup')}>

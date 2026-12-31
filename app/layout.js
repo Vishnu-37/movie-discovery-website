@@ -58,6 +58,9 @@ export default function RootLayout({ children }) {
         <footer className="border-t border-black/10 dark:border-line">
           <div className="max-w-6xl mx-auto px-4 py-8 space-y-3">
             <Attribution />
+            <p className="text-xs">
+              <Link href="/privacy" className="font-semibold hover:text-amber">Privacy Policy</Link>
+            </p>
             <p className="text-xs opacity-60">
               News is published only from official studio, distributor or verified sources, with link and timestamp.
               Trivia, release dates and availability are never invented — sample content is always labelled.
