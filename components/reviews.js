@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { AUTH_CHANGED_EVENT } from './auth';
 
 async function api(path, options = {}) {
   const res = await fetch(path, {
@@ -107,7 +108,11 @@ function ReviewCard({ movieId, review, onDelete }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold leading-tight">
-            {review.name}
+            {review.authorId ? (
+              <Link href={`/profile/${review.authorId}`} className="hover:text-amber hover:underline">
+                {review.name}
+              </Link>
+            ) : review.name}
             {review.isMine && <span className="chip ml-2 !border-amber text-amber">Your review</span>}
           </p>
           <p className="flex flex-wrap items-center gap-2 mt-0.5">
@@ -346,6 +351,10 @@ export function Reviews({ movieId, movieTitle }) {
     }
   }, [movieId]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    window.addEventListener(AUTH_CHANGED_EVENT, load);
+    return () => window.removeEventListener(AUTH_CHANGED_EVENT, load);
+  }, [load]);
 
   const onSaved = (payload, message) => {
     setData(payload);

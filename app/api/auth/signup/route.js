@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { loadState, saveState, createUser, authenticate, publicUser } from '@/lib/store';
+import { SESSION_COOKIE, sessionCookieOptions } from '@/lib/session';
 export const dynamic = 'force-dynamic';
 export async function POST(req) {
   await loadState();
@@ -16,6 +17,6 @@ export async function POST(req) {
   const session = authenticate(email, password);
   await saveState();
   const res = NextResponse.json({ user: publicUser(user) }, { status: 201 });
-  if (session) res.cookies.set('mdw_session', session.token, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 });
+  if (session) res.cookies.set(SESSION_COOKIE, session.token, sessionCookieOptions(req));
   return res;
 }

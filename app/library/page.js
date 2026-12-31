@@ -1,5 +1,6 @@
 import { getCatalog, dataMode, searchTmdb } from '@/lib/catalog';
 import { searchMovies, filterOptions } from '@/lib/search';
+import { libraryPool } from '@/lib/languages';
 import { MovieCard, EmptyState, SampleBadge } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
@@ -27,7 +28,7 @@ export default async function LibraryPage({ searchParams }) {
   }
   // Released films plus the announced 2027 slate, so the year filter
   // includes 2027 and slate films are searchable here too.
-  const pool = catalog.filter((m) => m.status !== 'upcoming' || m.slate2027);
+  const pool = libraryPool(catalog);
   const options = filterOptions(pool);
   const results = searchMovies(pool, params);
 

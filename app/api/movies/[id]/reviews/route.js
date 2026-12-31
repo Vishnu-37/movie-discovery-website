@@ -4,8 +4,9 @@ import { loadState, saveState, store, userFromRequest } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
-// One review per user per movie (editable). Public responses never expose
-// user ids or emails — only display name, rating, text and captions.
+// One review per user per movie (editable). Public responses expose the
+// author's public profile id (for /profile/[id] links) but never emails,
+// password hashes or google ids.
 const MAX_TEXT = 100000; // effectively limitless for a review
 const MAX_CAPTIONS = 12;
 const MAX_CAPTION_LEN = 60;
@@ -13,6 +14,7 @@ const MAX_CAPTION_LEN = 60;
 function publicReview(review, viewer) {
   return {
     id: review.id,
+    authorId: review.userId,
     name: review.name,
     rating: review.rating,
     text: review.text,

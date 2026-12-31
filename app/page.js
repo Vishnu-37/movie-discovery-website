@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getCatalog, getNewsFeed, dataMode } from '@/lib/catalog';
 import { MovieCard, Section, Poster, SampleBadge, formatDateTime } from '@/components/ui';
+import { groupMoviesByLanguage } from '@/lib/languages';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,7 @@ export default async function HomePage() {
     .sort((a, b) => String(a.releaseDate).localeCompare(String(b.releaseDate)))
     .slice(0, 10);
   const slate2027 = movies.filter((m) => m.slate2027);
+  const languageSections = groupMoviesByLanguage(movies).slice(0, 6);
   const hero = trending[0];
 
   return (
@@ -71,6 +73,32 @@ export default async function HomePage() {
           </p>
         </div>
         <Link href="/upcoming#slate-2027" className="btn-primary">View the 2027 slate</Link>
+      </section>
+
+      <section className="mt-6 card p-6" aria-label="Films by language">
+        <div className="flex flex-wrap items-center gap-4 justify-between">
+          <div>
+            <h2 className="font-display text-2xl">Films by language</h2>
+            <p className="text-sm opacity-70 mt-1">
+              Separate lists for each language — jump straight to yours.
+            </p>
+          </div>
+          <Link href="/languages" className="btn-primary">Browse languages</Link>
+        </div>
+        <p className="mt-4 flex flex-wrap gap-2">
+          {languageSections.map((s) => (
+            <Link
+              key={s.language}
+              href={`/languages#language-${s.language.toLowerCase()}`}
+              className="chip !py-1.5 !px-3 text-xs font-semibold hover:border-amber"
+            >
+              {`${s.language} · ${s.count}`}
+            </Link>
+          ))}
+          <Link href="/people" className="chip !py-1.5 !px-3 text-xs font-semibold hover:border-amber">
+            👥 People to follow
+          </Link>
+        </p>
       </section>
 
       <section className="mt-12" aria-label="Latest official updates">

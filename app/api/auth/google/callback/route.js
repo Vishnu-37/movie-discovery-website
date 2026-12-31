@@ -4,6 +4,7 @@ import {
   findOrCreateGoogleUser, createSession,
 } from '@/lib/store';
 import { googleRedirectUri, safeNextPath, requestOrigin } from '@/lib/google';
+import { SESSION_COOKIE, sessionCookieOptions } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,9 +63,7 @@ export async function GET(req) {
     await saveState();
 
     const res = NextResponse.redirect(new URL(next, requestOrigin(req)));
-    res.cookies.set('mdw_session', sessionToken, {
-      httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30,
-    });
+    res.cookies.set(SESSION_COOKIE, sessionToken, sessionCookieOptions(req));
     res.cookies.set('mdw_google_state', '', { httpOnly: true, path: '/api/auth/google', maxAge: 0 });
     res.cookies.set('mdw_google_next', '', { httpOnly: true, path: '/api/auth/google', maxAge: 0 });
     return res;

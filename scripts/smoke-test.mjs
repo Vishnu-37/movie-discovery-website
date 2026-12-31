@@ -387,6 +387,116 @@ try {
   const badLang = await req('/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ movieId: 'velvet-city', reviewId: tamilId, target: 'fr' }) });
   check('unsupported translation language rejected', badLang.status === 400);
 
+  // Profiles + follows
+  const reviewerId = signup.json.user.id;
+  const secondId = signup2.json.user.id;
+  const peopleAnon = await req('/api/people');
+  check('people API: lists profiles, no emails/hashes/googleIds',
+    peopleAnon.status === 200 && peopleAnon.json.count >= 3 &&
+    peopleAnon.json.people.some((x) => x.id === reviewerId && x.name === 'Test Reviewer') &&
+    !JSON.stringify(peopleAnon.json).includes('@example.com') &&
+    !JSON.stringify(peopleAnon.json).includes('passwordHash') &&
+    !JSON.stringify(peopleAnon.json).includes('googleId'));
+  const peopleSearch = await req('/api/people?q=second');
+  check('people search by name', peopleSearch.json.count === 1 && peopleSearch.json.people[0].id === secondId);
+  const profileAnon = await req(`/api/users/${reviewerId}`);
+  check('public profile: counts + reviews, private fields never exposed',
+    profileAnon.status === 200 && profileAnon.json.profile.name === 'Test Reviewer' &&
+    profileAnon.json.profile.reviewsCount === 1 && profileAnon.json.reviews[0].movieTitle === 'Velvet City' &&
+    profileAnon.json.profile.watchlistCount === 1 && profileAnon.json.profile.ratingsCount === 1 &&
+    profileAnon.json.profile.followersCount === 0 &&
+    !JSON.stringify(profileAnon.json).includes('@example.com') &&
+    !JSON.stringify(profileAnon.json).includes('passwordHash') &&
+    !JSON.stringify(profileAnon.json).includes('googleId'));
+  const profileMissing = await req('/api/users/user-does-not-exist');
+  check('unknown profile 404s', profileMissing.status === 404);
+  const followAnon = await req(`/api/users/${reviewerId}/follow`, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+  check('follow requires sign-in', followAnon.status === 401);
+  const followSelf = await req(`/api/users/${reviewerId}/follow`, { method: 'POST', headers: auth });
+  check('cannot follow yourself', followSelf.status === 400);
+  const followed = await req(`/api/users/${reviewerId}/follow`, { method: 'POST', headers: auth2 });
+  check('follow: isFollowing + follower count updates',
+    followed.status === 200 && followed.json.profile.isFollowing === true &&
+    followed.json.profile.followersCount === 1);
+  const followedAgain = await req(`/api/users/${reviewerId}/follow`, { method: 'POST', headers: auth2 });
+  check('follow is idempotent (no duplicate)', followedAgain.json.profile.followersCount === 1);
+  const profileAfterFollow = await req(`/api/users/${reviewerId}`, { headers: { Cookie: cookie2 } });
+  check('profile followers list + viewer isFollowing',
+    profileAfterFollow.json.followers.length === 1 &&
+    profileAfterFollow.json.followers[0].id === secondId &&
+    profileAfterFollow.json.profile.isFollowing === true);
+  const secondProfile = await req(`/api/users/${secondId}`);
+  check('following list on follower profile',
+    secondProfile.json.following.length === 1 && secondProfile.json.following[0].id === reviewerId &&
+    secondProfile.json.profile.followingCount === 1);
+  const profilePage = await req(`/profile/${reviewerId}`, { headers: { Cookie: cookie2 } });
+  check('profile page renders header, counts, reviews, no email',
+    profilePage.status === 200 && profilePage.text.includes('Test Reviewer') &&
+    profilePage.text.includes('Followers') && profilePage.text.includes('Velvet City') &&
+    !profilePage.text.includes('reviewer@example.com'));
+  const peoplePage = await req('/people');
+  check('people page renders directory + search',
+    peoplePage.status === 200 && peoplePage.text.includes('People') &&
+    peoplePage.text.includes('Search people by name') && peoplePage.text.includes('Test Reviewer'));
+  const unfollowed = await req(`/api/users/${reviewerId}/follow`, { method: 'DELETE', headers: auth2 });
+  check('unfollow: count back to 0', unfollowed.json.profile.isFollowing === false && unfollowed.json.profile.followersCount === 0);
+  const reviewsWithAuthor = await req('/api/movies/velvet-city/reviews');
+  check('review authorId links to profile, still no email',
+    reviewsWithAuthor.json.reviews[0].authorId === reviewerId &&
+    !JSON.stringify(reviewsWithAuthor.json).includes('@example.com'));
+
+  // Separate lists by language
+  const languagesPage = await req('/languages');
+  const poolMovies = moviesApi.json.movies.filter((m) => m.status !== 'upcoming' || m.slate2027);
+  const tamilCount = poolMovies.filter((m) => m.language === 'Tamil').length;
+  check('languages page: separate Tamil/Telugu/Hindi/Malayalam/English sections with counts',
+    languagesPage.status === 200 && languagesPage.text.includes('Films by language') &&
+    ['Tamil', 'Telugu', 'Hindi', 'Malayalam', 'English'].every((l) => languagesPage.text.includes(`id="language-${l.toLowerCase()}"`)) &&
+    languagesPage.text.includes(`${tamilCount} film`) &&
+    languagesPage.text.includes('/library?language=Tamil') &&
+    languagesPage.text.includes('▶ Trailer'));
+  check('home + nav link to Languages and People',
+    home.text.includes('/languages') && home.text.includes('Films by language') &&
+    home.text.includes('/people'));
+  const libraryMalayalam = await req('/library?language=Malayalam');
+  check('library language filter (View-all target) narrows correctly',
+    libraryMalayalam.status === 200 && libraryMalayalam.text.includes('The Quiet Kitchen') &&
+    !libraryMalayalam.text.includes('Velvet City') &&
+    libraryMalayalam.text.includes('value="Malayalam"'));
+  const libraryTamil = await req('/library?language=Tamil');
+  check('library Tamil filter count matches languages-page count',
+    libraryTamil.text.includes(`${tamilCount} film`));
+
+  // Logout end-to-end: token invalidated server-side, cookie cleared
+  const logoutLogin = await req('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'second@example.com', password: 'second-password' }) });
+  const logoutCookie = (logoutLogin.headers.get('set-cookie') || '').split(';')[0];
+  const meBeforeLogout = await req('/api/auth/me', { headers: { Cookie: logoutCookie } });
+  check('me ok before logout', meBeforeLogout.status === 200 && meBeforeLogout.json.user.id === secondId);
+  const logout = await req('/api/auth/logout', { method: 'POST', headers: { Cookie: logoutCookie } });
+  const clearedCookie = logout.headers.get('set-cookie') || '';
+  check('logout clears session cookie (empty value, Max-Age=0, Path=/)',
+    logout.status === 200 && clearedCookie.startsWith('mdw_session=;') &&
+    /max-age=0/i.test(clearedCookie) && clearedCookie.includes('Path=/') &&
+    /httponly/i.test(clearedCookie));
+  const meAfterLogout = await req('/api/auth/me', { headers: { Cookie: logoutCookie } });
+  check('me 401 after logout; old token rejected (no resurrection)',
+    meAfterLogout.status === 401 && meAfterLogout.json.user === null);
+  const watchlistAfterLogout = await req('/watchlist', { headers: { Cookie: logoutCookie } });
+  check('protected My List behaves signed-out after logout',
+    watchlistAfterLogout.text.includes('Sign in to see your watchlist'));
+  const headerLogin = await req('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'second@example.com', password: 'second-password' }) });
+  const headerToken = (headerLogin.headers.get('set-cookie') || '').split(';')[0].split('=')[1];
+  await req('/api/auth/logout', { method: 'POST', headers: { 'x-session-token': headerToken } });
+  const meHeaderAfter = await req('/api/auth/me', { headers: { 'x-session-token': headerToken } });
+  check('logout also invalidates x-session-token sessions', meHeaderAfter.status === 401);
+  const adminLogout = await req('/api/auth/logout', { method: 'POST', headers: { Cookie: adminCookie } });
+  const adminMeAfter = await req('/api/auth/me', { headers: { Cookie: adminCookie } });
+  const adminPageAfterLogout = await req('/admin', { headers: { Cookie: adminCookie } });
+  check('admin logout: me 401 and admin page blocked with old cookie',
+    adminLogout.status === 200 && adminMeAfter.status === 401 &&
+    !adminPageAfterLogout.text.includes('Verify news'));
+
+
   // Jobs + live updates
   const jobNoAuth = await req('/api/jobs/refresh-news', { method: 'POST' });
   check('job rejects missing secret', jobNoAuth.status === 401);

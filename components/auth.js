@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 async function api(path, options = {}) {
   const res = await fetch(path, {
@@ -11,6 +11,14 @@ async function api(path, options = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
+}
+
+// Fired after sign-in / sign-up / sign-out so the header account menu,
+// movie actions, reminders and reviews re-check the session immediately
+// instead of showing stale signed-in/out state until a full reload.
+export const AUTH_CHANGED_EVENT = 'mdw:auth-changed';
+export function notifyAuthChanged() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -114,6 +122,7 @@ export function AuthForm({ googleEnabled = false }) {
         method: 'POST',
         body: JSON.stringify({ name: name.trim(), email: email.trim(), password }),
       });
+      notifyAuthChanged();
       setSuccess(mode === 'login' ? 'Welcome back! Taking you in…' : 'Account created — welcome!');
       router.push(next);
       router.refresh();
@@ -135,13 +144,15 @@ export function AuthForm({ googleEnabled = false }) {
         </div>
         <div className="flex flex-wrap justify-center gap-3">
           <Link href="/watchlist" className="btn-primary">Go to My List</Link>
+          <Link href={`/profile/${currentUser.id}`} className="btn-ghost">My profile</Link>
           {currentUser.role === 'admin' && <Link href="/admin" className="btn-ghost">Admin panel</Link>}
           <button
             type="button"
             className="btn-ghost"
             onClick={async () => {
-              await api('/api/auth/logout', { method: 'POST' });
+              try { await api('/api/auth/logout', { method: 'POST' }); } catch { /* still sign out locally */ }
               setCurrentUser(null);
+              notifyAuthChanged();
               router.refresh();
             }}
           >
@@ -451,11 +462,22 @@ export function AccountMenu() {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
   const router = useRouter();
+  const pathname = usePathname();
 
   const reload = useCallback(() => {
     api('/api/auth/me').then((d) => setUser(d.user)).catch(() => setUser(null));
   }, []);
-  useEffect(() => { reload(); }, [reload]);
+  // Re-check on navigation (incl. back-button returns and the Google
+  // OAuth redirect landing) and whenever auth changes in this tab.
+  useEffect(() => { reload(); }, [reload, pathname]);
+  useEffect(() => {
+    window.addEventListener(AUTH_CHANGED_EVENT, reload);
+    window.addEventListener('focus', reload);
+    return () => {
+      window.removeEventListener(AUTH_CHANGED_EVENT, reload);
+      window.removeEventListener('focus', reload);
+    };
+  }, [reload]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -490,9 +512,14 @@ export function AccountMenu() {
         aria-label={`Account menu for ${user.name}`}
         className="flex items-center gap-2 rounded-full border border-black/15 dark:border-line pl-1 pr-3 py-1 hover:border-amber"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber text-black font-bold" aria-hidden="true">
-          {user.name?.trim()?.[0]?.toUpperCase() || '?'}
-        </span>
+        {user.picture ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={user.picture} alt="" className="h-8 w-8 rounded-full object-cover" referrerPolicy="no-referrer" />
+        ) : (
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber text-black font-bold" aria-hidden="true">
+            {user.name?.trim()?.[0]?.toUpperCase() || '?'}
+          </span>
+        )}
         <span className="text-sm font-semibold max-w-[7rem] truncate hidden sm:block">{user.name}</span>
         <span aria-hidden="true" className="text-xs opacity-60">▾</span>
       </button>
@@ -502,6 +529,10 @@ export function AccountMenu() {
           className="absolute right-0 mt-2 w-52 card p-2 shadow-xl z-50"
         >
           <p className="px-3 py-2 text-xs opacity-60 truncate">{user.email}</p>
+          <Link href={`/profile/${user.id}`} role="menuitem" onClick={() => setOpen(false)}
+            className="block px-3 py-2 rounded-lg text-sm font-semibold hover:bg-black/5 dark:hover:bg-panel2">
+            My profile
+          </Link>
           <Link href="/watchlist" role="menuitem" onClick={() => setOpen(false)}
             className="block px-3 py-2 rounded-lg text-sm font-semibold hover:bg-black/5 dark:hover:bg-panel2">
             My List
@@ -518,8 +549,9 @@ export function AccountMenu() {
             className="block w-full text-left px-3 py-2 rounded-lg text-sm font-semibold hover:bg-black/5 dark:hover:bg-panel2"
             onClick={async () => {
               setOpen(false);
-              await api('/api/auth/logout', { method: 'POST' });
+              try { await api('/api/auth/logout', { method: 'POST' }); } catch { /* still sign out locally */ }
               setUser(null);
+              notifyAuthChanged();
               router.push('/');
               router.refresh();
             }}

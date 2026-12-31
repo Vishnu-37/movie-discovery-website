@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { AUTH_CHANGED_EVENT, notifyAuthChanged } from './auth';
 
 async function api(path, options = {}) {
   const res = await fetch(path, {
@@ -73,9 +74,13 @@ export function LiveUpdates() {
 function useUserState() {
   const [state, setState] = useState(null);
   const reload = useCallback(async () => {
-    try { setState(await api('/api/auth/me')); } catch { setState({ user: null }); }
+    try { setState(await api('/api/auth/me')); } catch { setState({ user: null, watchlist: [], ratings: {}, alerts: [], reminders: [] }); }
   }, []);
   useEffect(() => { reload(); }, [reload]);
+  useEffect(() => {
+    window.addEventListener(AUTH_CHANGED_EVENT, reload);
+    return () => window.removeEventListener(AUTH_CHANGED_EVENT, reload);
+  }, [reload]);
   return [state, reload];
 }
 
@@ -155,7 +160,14 @@ function fetchMe() {
 export function RemindMeButton({ movieId, movieTitle }) {
   const [state, setState] = useState(null);
   const [msg, setMsg] = useState('');
-  useEffect(() => { let alive = true; fetchMe().then((s) => alive && setState(s)); return () => { alive = false; }; }, []);
+  useEffect(() => {
+    let alive = true;
+    const load = () => fetchMe().then((s) => alive && setState(s));
+    load();
+    const onAuth = () => { mePromise = null; load(); };
+    window.addEventListener(AUTH_CHANGED_EVENT, onAuth);
+    return () => { alive = false; window.removeEventListener(AUTH_CHANGED_EVENT, onAuth); };
+  }, []);
   if (!state) return <span className="text-xs opacity-60">Remind me…</span>;
   if (!state.user) {
     return (
@@ -204,10 +216,17 @@ export function Countdown({ releaseDate }) {
 
 export function LogoutButton() {
   const router = useRouter();
+  const [busy, setBusy] = useState(false);
   return (
-    <button type="button" className="btn-ghost"
-      onClick={async () => { await api('/api/auth/logout', { method: 'POST' }); router.push('/'); router.refresh(); }}>
-      Log out
+    <button type="button" className="btn-ghost" disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try { await api('/api/auth/logout', { method: 'POST' }); } catch { /* still sign out locally */ }
+        notifyAuthChanged();
+        router.push('/');
+        router.refresh();
+      }}>
+      {busy ? 'Logging out…' : 'Log out'}
     </button>
   );
 }

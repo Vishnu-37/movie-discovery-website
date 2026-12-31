@@ -186,6 +186,10 @@ or `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` /
       password** via emailed single-use link (Resend or SMTP),
       header account menu, watchlist, star
       ratings, trailer + OTT alerts, release reminders. No demo account.
+      **Sign out** invalidates the session token server-side and clears
+      the cookie with matching attributes; the header, movie actions and
+      reviews update immediately (auth-change event + navigation
+      re-check), and `/api/auth/me` returns 401 once signed out.
 - [x] **Reviews** — under every film: star rating + limitless-word
       review, caption add-ons (preset chips incl. "Spoiler ahead" plus
       your own captions), spoiler reviews hidden behind tap-to-reveal,
@@ -197,6 +201,20 @@ or `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` /
       (chunked for long reviews, cached per review+language; free-tier
       limits apply and failures show an honest "unavailable" message —
       translations are never faked)
+- [x] **Profiles + follows** — public profile per member at
+      `/profile/[id]` (avatar/picture, member since, followers/following
+      counts + lists, reviews with spoiler blur, watchlist/ratings
+      counts — contents and email stay private), follow/unfollow
+      (sign-in required, no self-follow, persisted), `/people`
+      directory with name search, review author names link to profiles,
+      "My profile" in the account menu. Public APIs never expose email,
+      password hash or googleId
+- [x] **Films by language** — `/languages` separate lists for Tamil,
+      Telugu, Hindi, Malayalam, Kannada, English (plus Bengali/Marathi/
+      Punjabi/others when present) with counts, poster cards + trailer
+      links and "View all" into the Library language filter; live mode
+      enriches the catalogue with TMDB discover pages for ta/te/hi/ml/kn
+      originals. Nav + Home entry points
 - [x] **Admin panel (owner only)** — bootstrapped from
       `ADMIN_EMAIL`/`ADMIN_PASSWORD_HASH` env vars, invisible to
       everyone else; edit trivia (source required), verify news, fix
@@ -213,12 +231,13 @@ or `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` /
 ```text
 app/                  Next.js App Router pages + API route handlers
   page.js             Home
-  upcoming/ library/ where-to-watch/ watchlist/ admin/ login/
+  upcoming/ library/ languages/ people/ profile/[id]/
+  where-to-watch/ watchlist/ admin/ login/
   movie/[id]/         Movie detail
   api/                auth, watchlist, ratings, alerts, reminders, admin,
                       search, movies, updates, health, jobs/*
 components/           ui.js (server-safe), client.js / auth.js /
-                      reviews.js / where-watch.js / admin.js (islands)
+                      reviews.js / people.js / where-watch.js / admin.js
 lib/
   catalog.js          single data entry point: TMDB live vs sample, admin
                       overrides applied
@@ -233,6 +252,10 @@ lib/
   store.js            repository: PostgreSQL (DATABASE_URL) or in-memory;
                       admin env bootstrap + legacy demo removal
   translate.js        MyMemory translation (detect/chunk), server-side
+  profiles.js         public profile/people payloads (privacy-safe)
+  languages.js        language sections + shared Library pool
+  session.js          session cookie options (set/clear always match)
+  google.js / email.js  Google OAuth helpers / reset email (Resend/SMTP)
 db/schema.sql         PostgreSQL schema (users, watchlist, ratings, alerts,
                       trivia, news, corrections, movie cache + FTS index)
 scripts/smoke-test.mjs
