@@ -1,0 +1,66 @@
+import './globals.css';
+import Link from 'next/link';
+import { ThemeToggle, LiveUpdates } from '@/components/client';
+import { Attribution, SampleBadge } from '@/components/ui';
+import { dataMode } from '@/lib/catalog';
+
+export const metadata = {
+  title: 'Movie Discovery — from early cinema to upcoming releases',
+  description: 'Discover films from the start of cinema to upcoming releases: trending, theatres, OTT, library, where to watch in India, watchlists and alerts.',
+};
+
+const NAV = [
+  ['/', 'Home'],
+  ['/upcoming', 'Upcoming'],
+  ['/library', 'Library'],
+  ['/where-to-watch', 'Where to Watch'],
+  ['/watchlist', 'My List'],
+  ['/admin', 'Admin'],
+];
+
+export default function RootLayout({ children }) {
+  const sample = dataMode() === 'sample';
+  return (
+    <html lang="en" className="dark" suppressHydrationWarning>
+      <body>
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-amber focus:text-black focus:px-4 focus:py-2">
+          Skip to content
+        </a>
+        <header className="sticky top-0 z-40 backdrop-blur bg-[#f7f3ea]/85 dark:bg-ink/85 border-b border-black/10 dark:border-line">
+          <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Link href="/" className="font-display text-xl font-bold">
+              Movie<span className="text-amber">Discovery</span>
+            </Link>
+            <nav aria-label="Primary" className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold order-3 w-full sm:order-none sm:w-auto">
+              {NAV.map(([href, label]) => (
+                <Link key={href} href={href} className="hover:text-amber py-1">{label}</Link>
+              ))}
+            </nav>
+            <div className="ml-auto flex items-center gap-3">
+              <LiveUpdates />
+              <ThemeToggle />
+            </div>
+          </div>
+          {sample && (
+            <div className="bg-amber/15 border-t border-amber/30">
+              <p className="max-w-6xl mx-auto px-4 py-1.5 text-xs flex items-center gap-2">
+                <SampleBadge />
+                <span>Showing a labelled sample catalogue. Add a TMDB API key on the server to switch to real movie data.</span>
+              </p>
+            </div>
+          )}
+        </header>
+        <main id="main" className="max-w-6xl mx-auto px-4 pb-16">{children}</main>
+        <footer className="border-t border-black/10 dark:border-line">
+          <div className="max-w-6xl mx-auto px-4 py-8 space-y-3">
+            <Attribution />
+            <p className="text-xs opacity-60">
+              News is published only from official studio, distributor or verified sources, with link and timestamp.
+              Trivia, release dates and availability are never invented — sample content is always labelled.
+            </p>
+          </div>
+        </footer>
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,165 @@
+# Movie Discovery Website 🎬
+
+Responsive movie discovery website covering films **from the start of cinema
+to upcoming releases** — trending, now in theatres, new on OTT, a searchable
+library, upcoming calendar with countdowns, where-to-watch (India by
+default), watchlists, ratings, alerts, and an admin panel.
+
+**Stack:** Next.js 14 (App Router) · Tailwind CSS · PostgreSQL (optional,
+via `DATABASE_URL`) · local search index · scheduled refresh jobs.
+**Hosting target:** Railway. **GitHub repo:** `movie-discovery-website`.
+
+## Data modes — read this first
+
+| Mode | When | What you see |
+|---|---|---|
+| **Sample** (default) | No TMDB key configured | A clearly labelled **sample catalogue**: fictional titles, sample dates/providers/trivia/news, "Sample data" badges everywhere. Fully working site for demo/review. |
+| **Live (TMDB)** | `TMDB_API_KEY` or `TMDB_READ_ACCESS_TOKEN` set on the server | Real movies, posters, official YouTube trailers and watch providers from TMDB, with TMDB + JustWatch attribution. |
+
+Data-integrity rules are enforced in code, not just documented:
+
+- API keys are **server-side only** (`lib/tmdb.js` is never imported by
+  client components) and are never committed — see `.env.example`.
+- Trivia is only published **with a source** (admin API rejects unsourced trivia).
+- News comes only from official studio / distributor / verified sources,
+  each with link + timestamp. In live mode the feed stays empty until an
+  official source is connected — items are never invented.
+- Release dates and availability are never invented; sample values are
+  always badged "Sample data".
+- Theatre listings are labelled sample data until a licensed showtimes
+  provider is connected (`SHOWTIMES_API_KEY` placeholder).
+
+## Run locally
+
+Requires Node.js 18.17+.
+
+```bash
+npm install
+npm run build
+npm start          # http://localhost:3000 (binds 0.0.0.0, respects $PORT)
+# or for development with hot reload:
+npm run dev
+```
+
+**Demo account (admin):** `demo@moviediscovery.in` / `demo1234`
+(pre-filled on the login page).
+
+**Tests** (boots the production server, exercises pages + APIs):
+
+```bash
+npm run build && npm run smoke
+```
+
+## Deploy on Railway
+
+1. Push this project to the GitHub repo **`movie-discovery-website`**.
+2. In [Railway](https://railway.app): **New Project → Deploy from GitHub
+   repo** → select `movie-discovery-website`. Railway reads `railway.toml`
+   (Nixpacks build `npm run build`, start `npm start`, healthcheck
+   `/api/health`, restart on failure). The start script binds `0.0.0.0` and
+   respects Railway's `$PORT`.
+3. **Add PostgreSQL:** in the project, **New → Database → PostgreSQL**.
+   Railway provides `DATABASE_URL`; reference it in the web service's
+   variables (`DATABASE_URL = ${{Postgres.DATABASE_URL}}`) so user/admin
+   state persists. Optionally apply the full schema:
+   `psql "$DATABASE_URL" -f db/schema.sql`.
+4. **Set variables** on the web service (Variables tab):
+   - `TMDB_API_KEY` **or** `TMDB_READ_ACCESS_TOKEN` — switches the site
+     from sample catalogue to real TMDB data. Get a free key at
+     <https://www.themoviedb.org/settings/api>.
+   - `CRON_SECRET` — a long random string protecting the refresh jobs.
+5. **Generate a public domain:** service → Settings → Networking →
+   **Generate Domain**. That URL is the live site.
+6. **Scheduled jobs:** add a second Railway service from the same repo (or
+   any cron runner) that calls the protected endpoints, e.g. a cron service
+   running:
+   ```bash
+   curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://<your-domain>/api/jobs/refresh-news
+   curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://<your-domain>/api/jobs/refresh-availability
+   ```
+   Suggested cadence: news every few minutes, availability daily. Railway
+   cron schedules use cron syntax in the service settings. Open pages poll
+   `/api/updates` every 30s and refresh in place (no reload) when the
+   server version changes, with a visible **"Last updated"** timestamp in
+   the header.
+
+## Environment variables
+
+See `.env.example`. Summary: `TMDB_API_KEY` / `TMDB_READ_ACCESS_TOKEN`
+(server-side), `DATABASE_URL` (optional PostgreSQL), `CRON_SECRET`
+(job endpoints), `SHOWTIMES_API_KEY` (future licensed provider).
+
+## Features (spec checklist)
+
+- [x] **Home** — trending, now in theatres, new on OTT, coming soon,
+      latest official updates, search
+- [x] **Upcoming** — release calendar, posters, trailer links, cast/crew,
+      live countdown, "Remind me"
+- [x] **Library** — search + filters: decade, year, genre, language,
+      country, rating (local inverted search index; live mode also queries
+      TMDB search)
+- [x] **Movie page** — synopsis, cast & crew, official YouTube trailer
+      embed (TMDB videos; labelled placeholder in sample mode), sourced
+      trivia, related films, news timeline
+- [x] **Where to Watch** — stream / rent / buy split, "In theatres" with
+      cinemas + booking links, default country **India**, country selector,
+      TMDB/JustWatch attribution
+- [x] **User features** — sign up / log in (scrypt-hashed passwords,
+      httpOnly session cookie), watchlist, star ratings, trailer + OTT
+      alerts, release reminders
+- [x] **Admin panel** — edit trivia (source required), verify news, fix
+      wrong data; edits persist via API and reflect on movie pages
+- [x] **Updates** — protected refresh jobs (news / availability), live
+      in-place refresh of open pages, "Last updated" indicator
+- [x] **Design** — cinematic dark theme + light toggle (persisted),
+      mobile-first responsive, accessible labels/focus/keyboard,
+      loading/empty/error states, generated poster art for sample titles,
+      `next/image` for TMDB posters
+
+## Architecture
+
+```text
+app/                  Next.js App Router pages + API route handlers
+  page.js             Home
+  upcoming/ library/ where-to-watch/ watchlist/ admin/ login/
+  movie/[id]/         Movie detail
+  api/                auth, watchlist, ratings, alerts, reminders, admin,
+                      search, movies, updates, health, jobs/*
+components/           ui.js (server-safe), client.js / where-watch.js /
+                      admin.js (interactive islands)
+lib/
+  catalog.js          single data entry point: TMDB live vs sample, admin
+                      overrides applied
+  tmdb.js             server-only TMDB client (keys from env)
+  sample-data.js      labelled fictional catalogue (sample mode)
+  search.js           inverted-index search + filters
+  store.js            repository: PostgreSQL (DATABASE_URL) or in-memory
+db/schema.sql         PostgreSQL schema (users, watchlist, ratings, alerts,
+                      trivia, news, corrections, movie cache + FTS index)
+scripts/smoke-test.mjs
+railway.toml          Railway build/deploy/healthcheck config
+```
+
+Search-index note: the built-in index scores title/cast/crew/genre matches
+over the catalogue. At larger scale swap `lib/search.js` for Meilisearch,
+Typesense, or the PostgreSQL full-text index defined in `db/schema.sql`.
+
+## Honest limitations
+
+- **Sample mode until a TMDB key is added** — fictional catalogue, clearly
+  labelled. Adding the key in Railway variables is the only step to go live.
+- **Showtimes** are labelled sample listings until a licensed provider is
+  connected; booking links are placeholders in sample mode.
+- **News feed**: no official-source integration yet — sample placeholders in
+  sample mode, empty (never invented) in live mode until a source connects.
+- **Persistence**: with `DATABASE_URL` (Railway PostgreSQL) user/admin
+  state persists in the `app_state` JSONB store; the relational schema in
+  `db/schema.sql` is the production model to migrate onto. Without a
+  database, state is in-memory per instance and resets on restart/redeploy.
+  The PostgreSQL path is implemented but was **not executed** in the build
+  environment (no PostgreSQL available there); sample-mode behaviour is
+  fully smoke-tested.
+- **Alerts/reminders** are stored and shown in-app; email/push delivery is
+  not wired yet.
+- Trailers embed only official YouTube videos returned by TMDB; sample mode
+  shows a labelled placeholder instead of a fake embed.

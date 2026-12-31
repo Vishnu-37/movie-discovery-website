@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+html:not(.dark) { color-scheme: light; }
+body { @apply bg-[#f7f3ea] text-[#1b1b22] dark:bg-ink dark:text-cream font-body antialiased; }
+a, button { @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-transparent rounded; }
+.card { @apply bg-white dark:bg-panel border border-black/10 dark:border-line rounded-2xl shadow-sm; }
+.chip { @apply inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full border border-black/15 dark:border-line bg-black/5 dark:bg-panel2; }
+.btn { @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full font-semibold text-sm transition; }
+.btn-primary { @apply btn bg-amber text-black hover:bg-amber-soft; }
+.btn-ghost { @apply btn border border-black/20 dark:border-line hover:border-amber; }
+.input { @apply w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-panel2 border border-black/15 dark:border-line text-sm; }
+.label { @apply block text-xs font-semibold uppercase tracking-wide opacity-70 mb-1.5; }
+.poster-art { background: linear-gradient(160deg, hsl(var(--hue) 65% 32%), hsl(calc(var(--hue) + 40) 70% 14%)); }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

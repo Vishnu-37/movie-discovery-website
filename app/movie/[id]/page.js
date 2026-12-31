@@ -1,0 +1,161 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getMovie, getRelated } from '@/lib/catalog';
+import { Poster, MovieCard, SampleBadge, Attribution, formatDate, formatDateTime } from '@/components/ui';
+import { MovieActions, Countdown } from '@/components/client';
+
+export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({ params }) {
+  const movie = await getMovie(params.id);
+  return { title: movie ? `${movie.title} (${movie.year}) — Movie Discovery` : 'Film not found' };
+}
+
+export default async function MoviePage({ params }) {
+  const movie = await getMovie(params.id);
+  if (!movie) notFound();
+  const related = await getRelated(movie);
+  const india = movie.providers?.IN || { stream: [], rent: [], buy: [] };
+
+  return (
+    <div className="pt-8">
+      <div className="flex flex-col sm:flex-row gap-6">
+        <div className="w-44 sm:w-56 shrink-0"><Poster movie={movie} /></div>
+        <div className="min-w-0">
+          <h1 className="font-display text-3xl sm:text-4xl">{movie.title} {movie.sample && <SampleBadge className="align-middle" />}</h1>
+          <p className="opacity-70 mt-2">
+            {movie.year} · {movie.language} · {movie.country}
+            {movie.runtime ? ` · ${movie.runtime} min` : ''}
+            {movie.rating != null ? ` · ★ ${movie.rating.toFixed(1)}` : ''}
+          </p>
+          <div className="flex flex-wrap gap-2 mt-3">
+            {movie.genres.map((g) => <span key={g} className="chip">{g}</span>)}
+            <span className="chip capitalize">{movie.status.replace('-', ' ')}</span>
+            {movie.status === 'upcoming' && (
+              <span className="chip !border-amber text-amber">
+                <Countdown releaseDate={movie.releaseDate} /> · {formatDate(movie.releaseDate)}{movie.sample ? ' (sample date)' : ''}
+              </span>
+            )}
+          </div>
+          <p className="mt-4 leading-relaxed">{movie.synopsis || 'Synopsis not available yet.'}</p>
+          <div className="mt-5"><MovieActions movieId={movie.id} upcoming={movie.status === 'upcoming'} /></div>
+        </div>
+      </div>
+
+      <section id="trailer" className="mt-10" aria-label="Trailer">
+        <h2 className="font-display text-2xl">Trailer</h2>
+        {movie.trailer?.youtubeId ? (
+          <div className="mt-4 aspect-video w-full max-w-3xl overflow-hidden rounded-2xl bg-black">
+            <iframe
+              className="h-full w-full"
+              src={`https://www.youtube-nocookie.com/embed/${movie.trailer.youtubeId}`}
+              title={`${movie.title} — official trailer`}
+              loading="lazy"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
+        ) : (
+          <div className="card mt-4 p-6 max-w-3xl text-center" role="status">
+            <p className="font-display text-lg">▶ Trailer</p>
+            <p className="text-sm opacity-70 mt-1">
+              {movie.trailer?.label || 'No official trailer listed yet.'}
+              {movie.sample && ' This is a labelled placeholder — no fake video is embedded.'}
+            </p>
+          </div>
+        )}
+      </section>
+
+      <div className="grid md:grid-cols-2 gap-8 mt-10">
+        <section aria-label="Cast and crew">
+          <h2 className="font-display text-2xl">Cast & crew</h2>
+          <ul className="mt-3 space-y-2 text-sm">
+            {movie.cast.length === 0 && <li className="opacity-60">Cast not announced yet.</li>}
+            {movie.cast.map((c) => (
+              <li key={c.name} className="flex justify-between gap-4 border-b border-black/5 dark:border-line pb-2">
+                <span className="font-semibold">{c.name}</span><span className="opacity-60">{c.character}</span>
+              </li>
+            ))}
+            {movie.crew.map((c) => (
+              <li key={`${c.name}-${c.job}`} className="flex justify-between gap-4 border-b border-black/5 dark:border-line pb-2">
+                <span className="font-semibold">{c.name}</span><span className="opacity-60">{c.job}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-label="Where to watch in India">
+          <h2 className="font-display text-2xl">Where to watch (India)</h2>
+          {movie.status === 'now-playing' ? (
+            <ul className="mt-3 space-y-2 text-sm">
+              <li className="font-semibold text-amber">In theatres {movie.sample && '(sample listings)'}</li>
+              {(movie.cinemas || []).map((c) => (
+                <li key={c.name}>{c.name} · {c.distanceKm} km · {c.shows.join(' · ')}{' '}
+                  <a href={c.bookingUrl} className="text-amber font-semibold">Book</a></li>
+              ))}
+            </ul>
+          ) : (
+            <dl className="mt-3 space-y-3 text-sm">
+              {['stream', 'rent', 'buy'].map((kind) => (
+                <div key={kind}>
+                  <dt className="label capitalize">{kind}</dt>
+                  <dd>{india[kind]?.length ? india[kind].join(', ') : <span className="opacity-50">Not available in India</span>}
+                    {movie.sample && india[kind]?.length ? <SampleBadge className="ml-2" /> : null}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <Link href="/where-to-watch" className="text-sm font-semibold text-amber mt-3 inline-block">All countries →</Link>
+          <div className="mt-4"><Attribution /></div>
+        </section>
+      </div>
+
+      <section className="mt-10" aria-label="Trivia">
+        <h2 className="font-display text-2xl">Trivia</h2>
+        {movie.trivia.length === 0 ? (
+          <p className="text-sm opacity-60 mt-2">No sourced trivia yet. Trivia is only published with a verifiable source.</p>
+        ) : (
+          <ul className="mt-3 space-y-3">
+            {movie.trivia.map((t, i) => (
+              <li key={i} className="card p-4 text-sm">
+                {t.text}
+                <span className="block mt-2 text-xs opacity-60">
+                  Source: <a href={t.sourceUrl} className="underline" target="_blank" rel="noreferrer">{t.source}</a>
+                  {t.sample && <SampleBadge className="ml-2" />}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="mt-10" aria-label="News timeline">
+        <h2 className="font-display text-2xl">News timeline</h2>
+        {movie.news.length === 0 ? (
+          <p className="text-sm opacity-60 mt-2">No official updates yet.</p>
+        ) : (
+          <ol className="mt-3 space-y-3 border-l-2 border-amber/40 pl-4">
+            {movie.news.map((n) => (
+              <li key={n.id} className="text-sm">
+                <a href={n.url} className="font-semibold hover:text-amber">{n.title}</a>
+                <span className="block text-xs opacity-60 mt-0.5">
+                  {n.source} · {formatDateTime(n.timestamp)} · {n.verified ? 'Verified' : 'Awaiting verification'}
+                  {n.sample && <SampleBadge className="ml-2" />}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      {related.length > 0 && (
+        <section className="mt-10" aria-label="Related films">
+          <h2 className="font-display text-2xl">Related films</h2>
+          <div className="mt-4 flex gap-4 overflow-x-auto pb-2 no-scrollbar">
+            {related.map((m) => <MovieCard key={m.id} movie={m} />)}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
