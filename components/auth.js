@@ -135,7 +135,7 @@ export function AuthForm({ googleEnabled = false }) {
   if (currentUser) {
     return (
       <div className="card p-8 max-w-md mx-auto text-center space-y-4">
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber text-black font-display text-2xl font-bold" aria-hidden="true">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber text-[#24122E] font-display text-2xl font-bold" aria-hidden="true">
           {currentUser.name?.trim()?.[0]?.toUpperCase() || '?'}
         </span>
         <div>
@@ -173,7 +173,7 @@ export function AuthForm({ googleEnabled = false }) {
             role="tab"
             aria-selected={mode === m}
             onClick={() => switchMode(m)}
-            className={`rounded-full py-2 text-sm font-semibold transition ${mode === m ? 'bg-amber text-black' : 'opacity-70 hover:opacity-100'}`}
+            className={`rounded-full py-2 text-sm font-semibold transition ${mode === m ? 'bg-amber text-[#24122E]' : 'opacity-70 hover:opacity-100'}`}
           >
             {label}
           </button>
@@ -520,7 +520,7 @@ export function AccountMenu() {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={user.picture} alt="" className="h-8 w-8 rounded-full object-cover" referrerPolicy="no-referrer" />
         ) : (
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber text-black font-bold" aria-hidden="true">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber text-[#24122E] font-bold" aria-hidden="true">
             {user.name?.trim()?.[0]?.toUpperCase() || '?'}
           </span>
         )}

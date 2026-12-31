@@ -1,5 +1,9 @@
 import './globals.css';
 import Link from 'next/link';
+import { Karla, Limelight } from 'next/font/google';
+
+const karla = Karla({ subsets: ['latin'], variable: '--font-karla', display: 'swap' });
+const limelight = Limelight({ subsets: ['latin'], weight: '400', variable: '--font-limelight', display: 'swap' });
 import { ThemeToggle, LiveUpdates } from '@/components/client';
 import { AccountMenu } from '@/components/auth';
 import { Attribution, SampleBadge } from '@/components/ui';
@@ -24,12 +28,12 @@ const NAV = [
 export default function RootLayout({ children }) {
   const sample = dataMode() === 'sample';
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" className={`dark ${karla.variable} ${limelight.variable}`} suppressHydrationWarning>
       <body>
-        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-amber focus:text-black focus:px-4 focus:py-2">
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-amber focus:text-[#24122E] focus:px-4 focus:py-2">
           Skip to content
         </a>
-        <header className="sticky top-0 z-40 backdrop-blur bg-[#f7f3ea]/85 dark:bg-ink/85 border-b border-black/10 dark:border-line">
+        <header className="sticky top-0 z-40 backdrop-blur bg-[#FFF6E5]/85 dark:bg-ink/85 border-b border-[#24122E]/10 dark:border-line">
           <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link href="/" className="font-display text-xl font-bold">
               Movie<span className="text-amber">Discovery</span>
@@ -55,7 +59,7 @@ export default function RootLayout({ children }) {
           )}
         </header>
         <main id="main" className="max-w-6xl mx-auto px-4 pb-16">{children}</main>
-        <footer className="border-t border-black/10 dark:border-line">
+        <footer className="border-t border-[#24122E]/10 dark:border-line">
           <div className="max-w-6xl mx-auto px-4 py-8 space-y-3">
             <Attribution />
             <p className="text-xs">

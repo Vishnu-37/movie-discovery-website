@@ -45,7 +45,7 @@ export default async function WatchlistPage() {
         {watchlist.length === 0 ? (
           <div className="mt-4"><EmptyState title="Nothing saved yet" body="Open any film and tap “+ Watchlist”." /></div>
         ) : (
-          <div className="mt-4 flex flex-wrap gap-5">{watchlist.map((m) => <MovieCard key={m.id} movie={m} />)}</div>
+          <div className="movies mt-4">{watchlist.map((m) => <MovieCard key={m.id} movie={m} />)}</div>
         )}
       </section>
 

@@ -64,6 +64,15 @@ try {
 
   const library = await req('/library');
   check('library renders filters', library.status === 200 && library.text.includes('Decade') && library.text.includes('found'));
+  // Vishnu's theme: deep purple/gold/cream vars, Karla + Limelight,
+  // .movies poster grid + .movie-card hover lift in the built CSS.
+  const cssHref = (home.text.match(/href="([^"]+\.css)"/) || [])[1];
+  const css = cssHref ? (await req(cssHref)).text.toLowerCase() : '';
+  check('theme: purple/gold/cream vars, Karla+Limelight, movies grid + card hover',
+    library.text.includes('class="movies') && library.text.includes('movie-card') &&
+    css.includes('--bg:#24122e') && css.includes('--gold:#ffc857') &&
+    css.includes('--text:#fff6e5') && css.includes('karla') && css.includes('limelight') &&
+    css.includes('minmax(180px,1fr)') && css.includes('translatey(-6px)'));
   const filtered = await req('/library?language=Tamil&genre=Drama');
   check('library filter narrows results', filtered.status === 200 && filtered.text.includes('Monsoon Letters') && !filtered.text.includes('Neon Harbour'));
 

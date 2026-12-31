@@ -74,7 +74,7 @@ export default async function LibraryPage({ searchParams }) {
       {results.length === 0 ? (
         <div className="mt-4"><EmptyState title="No films match" body="Try a different search term or clear some filters." /></div>
       ) : (
-        <div className="mt-4 flex flex-wrap gap-5">
+        <div className="movies mt-4">
           {results.map((m) => <MovieCard key={m.id} movie={m} />)}
         </div>
       )}

@@ -64,7 +64,7 @@ export default async function LanguagesPage() {
               View all {section.language} films
             </Link>
           </div>
-          <div className="mt-4 flex gap-4 overflow-x-auto pb-2 no-scrollbar">
+          <div className="movies mt-4">
             {section.films.slice(0, 12).map((m) => <MovieCard key={m.id} movie={m} />)}
           </div>
         </section>

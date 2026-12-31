@@ -2,18 +2,86 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: dark; }
-html:not(.dark) { color-scheme: light; }
-body { @apply bg-[#f7f3ea] text-[#1b1b22] dark:bg-ink dark:text-cream font-body antialiased; }
+/* Vishnu's theme: deep purple + gold + cream. */
+:root {
+  --bg: #24122E;
+  --gold: #FFC857;
+  --text: #FFF6E5;
+  --surface: #321A3E;
+  --surface-2: #3E2250;
+  --line: #4A2C5A;
+  color-scheme: dark;
+}
+/* Light variant derived from the same palette: cream ground, deep
+   purple text, darker gold where gold is used as text (contrast). */
+html:not(.dark) {
+  --bg: #FFF6E5;
+  --gold: #FFC857;
+  --gold-ink: #7A4D00;
+  --text: #24122E;
+  --surface: #FFFDF7;
+  --surface-2: #F7EBD2;
+  --line: #E3D2B8;
+  color-scheme: light;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-karla), Karla, sans-serif;
+  @apply antialiased;
+}
+h1, h2 {
+  font-family: var(--font-limelight), Limelight, serif;
+  color: var(--gold);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+html:not(.dark) h1, html:not(.dark) h2 { color: var(--gold-ink); }
+/* Gold as text needs the darker shade on cream; gold fills stay gold. */
+html:not(.dark) .text-amber, html:not(.dark) .text-amber-soft { color: var(--gold-ink); }
+html:not(.dark) .border-amber { border-color: var(--gold-ink); }
+html:not(.dark) .hover\:text-amber:hover { color: var(--gold-ink); }
+html:not(.dark) .hover\:border-amber:hover { border-color: var(--gold-ink); }
+html:not(.dark) .group:hover .group-hover\:text-amber { color: var(--gold-ink); }
+
 a, button { @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-transparent rounded; }
-.card { @apply bg-white dark:bg-panel border border-black/10 dark:border-line rounded-2xl shadow-sm; }
-.chip { @apply inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full border border-black/15 dark:border-line bg-black/5 dark:bg-panel2; }
+.card { @apply bg-[#FFFDF7] dark:bg-panel border border-[#E3D2B8] dark:border-line rounded-lg shadow-sm; }
+.chip { @apply inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full border border-[#24122E]/20 dark:border-line bg-[#24122E]/5 dark:bg-panel2; }
 .btn { @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full font-semibold text-sm transition; }
-.btn-primary { @apply btn bg-amber text-black hover:bg-amber-soft; }
-.btn-ghost { @apply btn border border-black/20 dark:border-line hover:border-amber; }
-.input { @apply w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-panel2 border border-black/15 dark:border-line text-sm; }
+.btn-primary { @apply btn bg-amber text-[#24122E] hover:bg-amber-soft; }
+.btn-ghost { @apply btn border border-[#24122E]/25 dark:border-line hover:border-amber; }
+.input { @apply w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-panel2 border border-[#24122E]/20 dark:border-line text-sm; }
 .label { @apply block text-xs font-semibold uppercase tracking-wide opacity-70 mb-1.5; }
 .poster-art { background: linear-gradient(160deg, hsl(var(--hue) 65% 32%), hsl(calc(var(--hue) + 40) 70% 14%)); }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Movie poster grids + cards (Vishnu's CSS, scoped to movie cards so
+   generic .card panels/forms/dropdowns are unaffected). */
+.movies {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+.movies > .movie-card, .movies > li.movie-card { width: auto; }
+.movie-card {
+  border-radius: 8px;
+  overflow: hidden;
+  transition: .25s;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.movie-card img {
+  width: 100%;
+  aspect-ratio: 2/3;
+  object-fit: cover;
+  display: block;
+}
+.movie-card:hover, .movie-card:focus-within {
+  transform: translateY(-6px);
+  box-shadow: 0 0 0 2px var(--gold), 0 12px 32px #FFC85755;
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+  .movie-card:hover, .movie-card:focus-within { transform: none; }
+}

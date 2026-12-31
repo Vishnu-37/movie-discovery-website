@@ -241,7 +241,7 @@ function ChipPicker({ label, options, value, onChange, max = 6 }) {
           const active = value.includes(opt);
           return (
             <button key={opt} type="button" onClick={() => toggle(opt)} aria-pressed={active}
-              className={`chip !px-3 !py-1.5 text-sm ${active ? '!border-amber !bg-amber text-black font-semibold' : 'hover:border-amber'}`}>
+              className={`chip !px-3 !py-1.5 text-sm ${active ? '!border-amber !bg-amber text-[#24122E] font-semibold' : 'hover:border-amber'}`}>
               {opt}
             </button>
           );
@@ -549,25 +549,25 @@ export function ProfileReview({ review }) {
 
 function RatedFilm({ rating }) {
   return (
-    <li className="w-28 shrink-0">
+    <li className="movie-card w-28 shrink-0">
       <Link href={`/movie/${rating.movieId}`} className="block group"
         aria-label={`${rating.movieTitle}, rated ${rating.stars} of 5`}>
         {rating.posterUrl ? (
-          <span className="relative block aspect-[2/3] overflow-hidden rounded-xl">
+          <span className="relative block aspect-[2/3] overflow-hidden rounded-lg">
             <Image src={rating.posterUrl} alt={`${rating.movieTitle} poster`} fill
               sizes="112px" loading="lazy" className="object-cover" />
           </span>
         ) : (
-          <span className="poster-art flex aspect-[2/3] flex-col justify-between rounded-xl p-2.5 text-white"
+          <span className="poster-art flex aspect-[2/3] flex-col justify-between rounded-lg p-2.5 text-white"
             style={{ '--hue': rating.hue ?? 36 }}>
             <span className="text-[10px] uppercase tracking-[0.2em] opacity-80">{rating.language}</span>
             <span className="font-display text-sm leading-tight">{rating.movieTitle}</span>
           </span>
         )}
-        <span className="block mt-1.5 text-sm font-semibold leading-tight group-hover:text-amber">
+        <span className="block px-2.5 pt-2 text-sm font-semibold leading-tight group-hover:text-amber">
           {rating.movieTitle}
         </span>
-        <span className="text-amber text-sm" aria-hidden="true">
+        <span className="block px-2.5 pb-2.5 text-amber text-sm" aria-hidden="true">
           {'★'.repeat(rating.stars)}<span className="opacity-30">{'★'.repeat(5 - rating.stars)}</span>
         </span>
       </Link>
@@ -629,7 +629,7 @@ export function ProfileTabs({ profile, signedIn, initial }) {
       {data.topRated.length > 0 && (
         <section aria-label={`Top-rated films by ${profile.name}`} className="mb-8">
           <h2 className="font-display text-2xl">Top-rated by {profile.name}</h2>
-          <ul className="mt-3 flex gap-4 overflow-x-auto pb-2">
+          <ul className="mt-3 flex gap-6 overflow-x-auto px-1 py-3 no-scrollbar">
             {data.topRated.map((r) => <RatedFilm key={r.movieId} rating={r} />)}
           </ul>
         </section>
@@ -639,7 +639,7 @@ export function ProfileTabs({ profile, signedIn, initial }) {
         {TABS.map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key}
             onClick={() => setTab(key)}
-            className={`chip !px-3.5 !py-1.5 text-sm ${tab === key ? '!border-amber !bg-amber text-black font-semibold' : 'hover:border-amber'}`}>
+            className={`chip !px-3.5 !py-1.5 text-sm ${tab === key ? '!border-amber !bg-amber text-[#24122E] font-semibold' : 'hover:border-amber'}`}>
             {label}{counts[key] != null ? ` (${counts[key]})` : ''}
           </button>
         ))}
@@ -656,7 +656,7 @@ export function ProfileTabs({ profile, signedIn, initial }) {
       {panel('ratings', data.ratings.length === 0
         ? empty('No films rated yet.', profile.isSelf ? '/library' : null, 'Rate a film →')
         : (
-          <ul className="flex flex-wrap gap-4">
+          <ul className="movies">
             {data.ratings.map((r) => <RatedFilm key={r.movieId} rating={r} />)}
           </ul>
         ))}

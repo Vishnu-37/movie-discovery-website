@@ -291,7 +291,7 @@ function ReviewForm({ movieId, existing, onSaved }) {
                   selected
                     ? caption === 'Spoiler ahead'
                       ? '!bg-red-500 !border-red-500 text-white'
-                      : '!bg-amber !border-amber text-black'
+                      : '!bg-amber !border-amber text-[#24122E]'
                     : 'hover:border-amber'
                 }`}
               >
@@ -300,7 +300,7 @@ function ReviewForm({ movieId, existing, onSaved }) {
             );
           })}
           {customCaptions.map((caption) => (
-            <span key={caption} className="chip !py-1.5 !px-3 text-xs font-semibold !bg-amber !border-amber text-black">
+            <span key={caption} className="chip !py-1.5 !px-3 text-xs font-semibold !bg-amber !border-amber text-[#24122E]">
               {caption}
               <button
                 type="button"

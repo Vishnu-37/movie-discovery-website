@@ -23,8 +23,8 @@ export default async function HomePage() {
 
   return (
     <div>
-      <section className="relative mt-6 overflow-hidden rounded-3xl card" aria-label="Featured film">
-        <div className="poster-art absolute inset-0 opacity-90" style={{ '--hue': hero?.hue ?? 36 }} aria-hidden="true" />
+      <section className="relative mt-6 overflow-hidden rounded-lg border border-line" aria-label="Featured film">
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(120deg,#24122E,#3E2250 60%,#7A4D00)' }} aria-hidden="true" />
         <div className="relative p-6 sm:p-10 text-white max-w-2xl">
           <p className="text-xs uppercase tracking-[0.25em] text-amber-soft font-bold">From early cinema to upcoming releases</p>
           <h1 className="font-display text-4xl sm:text-5xl mt-3 leading-tight">Every film. Every era. One place to discover.</h1>
