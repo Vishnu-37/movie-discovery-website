@@ -63,30 +63,38 @@ try {
   check('movie page: cast, trivia+source, news, where-to-watch',
     movie.status === 200 && movie.text.includes('Cast') && movie.text.includes('Trivia') && movie.text.includes('News timeline') && movie.text.includes('In theatres'));
   check('movie page: no fake trailer embed in sample mode', !movie.text.includes('youtube-nocookie.com/embed'));
-  check('movie page: Chennai theatres + labelled sample showtimes',
+  check('movie page: Chennai theatres + live showtime links, no sample showtimes',
     movie.text.includes('Chennai theatres') && movie.text.includes('PVR VR Chennai') &&
-    movie.text.includes('Anna Nagar') && movie.text.includes('Sample showtimes') &&
-    movie.text.includes('licensed showtimes provider'));
-  // A released (not now-playing) film must also get Chennai showtimes,
-  // alongside its OTT stream/rent/buy info.
+    movie.text.includes('Anna Nagar') && !movie.text.includes('Sample showtimes') &&
+    movie.text.includes('Check live showtimes on BookMyShow (Chennai)') &&
+    movie.text.includes('https://in.bookmyshow.com/explore/movies-chennai') &&
+    movie.text.includes('Check live showtimes on District') &&
+    movie.text.includes('https://www.district.in/movies'));
+  // A released (not now-playing) film must also get the Chennai theatre
+  // list + live showtime links, alongside its OTT stream/rent/buy info.
   const released = await req('/movie/monsoon-letters');
-  check('released movie page: Chennai showtimes + OTT info',
+  check('released movie page: Chennai theatres + live links + OTT info',
     released.status === 200 && released.text.includes('Chennai theatres') &&
-    released.text.includes('Sathyam Cinemas') && released.text.includes('Sample showtimes') &&
+    released.text.includes('Sathyam Cinemas') && !released.text.includes('Sample showtimes') &&
+    released.text.includes('Check live showtimes on BookMyShow (Chennai)') &&
     released.text.includes('stream'));
   const moviesApi = await req('/api/movies');
-  check('catalog: every movie has 8 sample Chennai cinemas',
+  check('catalog: every movie has 8 Chennai cinemas, no sample times',
     moviesApi.json?.movies?.length > 0 &&
-    moviesApi.json.movies.every((m) => m.cinemas?.length === 8 && m.cinemas.every((c) => c.sample === true && c.city === 'Chennai' && c.shows.length >= 3)));
+    moviesApi.json.movies.every((m) => m.cinemas?.length === 8 &&
+      m.cinemas.every((c) => c.city === 'Chennai' && c.name && c.area &&
+        !('shows' in c) && !('sample' in c) && !('bookingUrl' in c))));
 
   const upcoming = await req('/upcoming');
   check('upcoming: countdown + remind me', upcoming.status === 200 && upcoming.text.includes('to go') && upcoming.text.includes('Sample data'));
 
   const where = await req('/where-to-watch');
   check('where-to-watch: India default + stream/rent/buy', where.status === 200 && where.text.includes('India') && where.text.includes('stream'));
-  check('where-to-watch: Chennai theatres + sample showtimes labelling',
+  check('where-to-watch: Chennai theatres + live showtime links, no sample showtimes',
     where.text.includes('Chennai theatres') && where.text.includes('PVR VR Chennai') &&
-    where.text.includes('Sample showtimes') && where.text.includes('licensed showtimes provider'));
+    !where.text.includes('Sample showtimes') &&
+    where.text.includes('Check live showtimes on BookMyShow (Chennai)') &&
+    where.text.includes('Check live showtimes on District'));
 
   // Auth + user features
   const badLogin = await req('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'demo@moviediscovery.in', password: 'wrong' }) });

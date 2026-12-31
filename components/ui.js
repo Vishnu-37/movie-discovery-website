@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { SAMPLE_SHOWTIMES_NOTE } from '@/lib/chennai-theatres';
+import { LIVE_SHOWTIMES_NOTE, liveShowtimeLinks } from '@/lib/chennai-theatres';
 
 export function SampleBadge({ className = '' }) {
   return (
@@ -64,14 +64,38 @@ export function Section({ title, href, children }) {
 }
 
 /**
- * Chennai theatres & showtimes for a movie. Showtimes are sample data
- * until a licensed provider is connected, and are labelled as such here
- * every time they render. `compact` renders a collapsed <details> list
- * (Where to Watch); otherwise a card grid (movie page).
+ * Chennai theatres for a movie, with "Check live showtimes" buttons to
+ * BookMyShow (Chennai) and District. No showtimes are published here —
+ * live timings/booking live on those services. `compact` renders a
+ * collapsed <details> list (Where to Watch); otherwise a card grid
+ * (movie page).
  */
-export function ChennaiShowtimes({ movie, compact = false }) {
+export function ChennaiTheatres({ movie, compact = false }) {
   const cinemas = movie.cinemas || [];
   if (cinemas.length === 0) return null;
+  const links = liveShowtimeLinks(movie);
+  const buttons = (
+    <p className="mt-3 flex flex-wrap gap-2">
+      <a
+        href={links.bookMyShow}
+        target="_blank"
+        rel="noreferrer"
+        className="btn-primary text-sm"
+        aria-label={`Check live showtimes for ${movie.title} on BookMyShow (Chennai)`}
+      >
+        Check live showtimes on BookMyShow (Chennai)
+      </a>
+      <a
+        href={links.district}
+        target="_blank"
+        rel="noreferrer"
+        className="btn-ghost text-sm"
+        aria-label={`Check live showtimes for ${movie.title} on District (Chennai)`}
+      >
+        Check live showtimes on District
+      </a>
+    </p>
+  );
   const list = (
     <ul className={compact ? 'mt-2 space-y-2 text-sm' : 'mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4'}>
       {cinemas.map((c) => (
@@ -80,18 +104,6 @@ export function ChennaiShowtimes({ movie, compact = false }) {
             {c.name}
             <span className="block text-xs font-normal opacity-70">{c.area}, Chennai</span>
           </p>
-          <p className="mt-2 flex flex-wrap gap-1.5" aria-label={`Sample showtimes at ${c.name}`}>
-            {c.shows.map((show) => (
-              <span key={show} className="chip">{show}</span>
-            ))}
-          </p>
-          <a
-            href={c.bookingUrl || '#'}
-            className="mt-2 inline-block text-xs font-semibold text-amber"
-            aria-label={`Book ${movie.title} at ${c.name} (sample booking link)`}
-          >
-            Book (sample link)
-          </a>
         </li>
       ))}
     </ul>
@@ -100,24 +112,18 @@ export function ChennaiShowtimes({ movie, compact = false }) {
     return (
       <details className="mt-3">
         <summary className="cursor-pointer text-sm font-semibold text-amber">
-          Chennai theatres &amp; showtimes{' '}
-          <span className="ml-1 inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber text-black">
-            Sample showtimes
-          </span>
+          Chennai theatres &amp; live showtimes
         </summary>
-        <p className="mt-2 text-xs opacity-70">{SAMPLE_SHOWTIMES_NOTE}</p>
+        <p className="mt-2 text-xs opacity-70">{LIVE_SHOWTIMES_NOTE}</p>
+        {buttons}
         {list}
       </details>
     );
   }
   return (
     <div>
-      <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-        <span className="inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber text-black">
-          Sample showtimes
-        </span>
-        <span className="opacity-70">{SAMPLE_SHOWTIMES_NOTE}</span>
-      </p>
+      <p className="mt-2 text-sm opacity-70">{LIVE_SHOWTIMES_NOTE}</p>
+      {buttons}
       {list}
     </div>
   );

@@ -1,8 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Poster, SampleBadge, ChennaiShowtimes } from './ui';
-import { SAMPLE_SHOWTIMES_NOTE } from '@/lib/chennai-theatres';
+import { Poster, SampleBadge, ChennaiTheatres } from './ui';
 
 const COUNTRIES = [
   { code: 'IN', name: 'India' },
@@ -33,15 +32,14 @@ export default function WhereWatch({ movies, sampleMode }) {
       </div>
       {sampleMode ? (
         <p className="mt-4 text-sm card p-4">
-          <SampleBadge /> <span className="ml-2">Provider and cinema listings below are sample placeholders.
-          Real availability (TMDB / JustWatch) and licensed showtimes appear once those services are connected.</span>
+          <SampleBadge /> <span className="ml-2">Provider listings below are sample placeholders.
+          Real availability (TMDB / JustWatch) appears once connected; live Chennai showtimes
+          and booking are on BookMyShow / District, linked per film below.</span>
         </p>
       ) : (
         <p className="mt-4 text-sm card p-4">
-          <span className="inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber text-black">
-            Sample showtimes
-          </span>{' '}
-          <span className="ml-1">{SAMPLE_SHOWTIMES_NOTE} Streaming availability is real TMDB / JustWatch data.</span>
+          <span>Live Chennai showtimes and booking on BookMyShow / District, linked per film below.
+          Streaming availability is real TMDB / JustWatch data.</span>
         </p>
       )}
       <div className="mt-6 space-y-4">
@@ -67,7 +65,7 @@ export default function WhereWatch({ movies, sampleMode }) {
                     </div>
                   ))}
                 </dl>
-                <ChennaiShowtimes movie={m} compact />
+                <ChennaiTheatres movie={m} compact />
               </div>
             </article>
           );

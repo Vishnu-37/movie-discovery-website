@@ -26,13 +26,14 @@ Data-integrity rules are enforced in code, not just documented:
   official source is connected — items are never invented.
 - Release dates and availability are never invented; sample values are
   always badged "Sample data".
-- Theatre listings are labelled sample data until a licensed showtimes
-  provider is connected (`SHOWTIMES_API_KEY` placeholder). Every movie
-  shows **Chennai theatres & showtimes** (real, well-known Chennai cinema
-  names/areas from `lib/chennai-theatres.js`) with deterministic
-  **sample showtimes**, badged "Sample showtimes — live Chennai listings
-  appear once a licensed showtimes provider is connected" on the movie
-  page and Where to Watch; booking links are labelled sample placeholders.
+- No showtimes are published by this site, and none are invented. Every
+  movie shows the **Chennai theatre list** (real, well-known Chennai
+  cinema names/areas from `lib/chennai-theatres.js`) plus **"Check live
+  showtimes" buttons to BookMyShow (Chennai) and District** on the movie
+  page and Where to Watch. *Irandu Vaanam* links to its exact verified
+  Chennai pages on both services; other films link to each service's
+  Chennai movies listing (no unverified search patterns or invented
+  event codes).
 - **Pinned trending title:** in live TMDB mode, *Irandu Vaanam* (TMDB id
   1318314, `PINNED_TMDB_ID` in `lib/tmdb.js`) is always fetched into the
   catalogue, flagged `pinned`, and sorted first in Home → Trending (hero
@@ -97,7 +98,7 @@ npm run build && npm run smoke
 
 See `.env.example`. Summary: `TMDB_API_KEY` / `TMDB_READ_ACCESS_TOKEN`
 (server-side), `DATABASE_URL` (optional PostgreSQL), `CRON_SECRET`
-(job endpoints), `SHOWTIMES_API_KEY` (future licensed provider).
+(job endpoints), `SHOWTIMES_API_KEY` (unused placeholder; live showtimes link out to BookMyShow/District).
 
 ## Features (spec checklist)
 
@@ -112,7 +113,8 @@ See `.env.example`. Summary: `TMDB_API_KEY` / `TMDB_READ_ACCESS_TOKEN`
       embed (TMDB videos; labelled placeholder in sample mode), sourced
       trivia, related films, news timeline
 - [x] **Where to Watch** — stream / rent / buy split for every film, plus
-      Chennai theatres & labelled sample showtimes for all movies, default
+      Chennai theatre list + live showtime links (BookMyShow / District)
+      for all movies, default
       country **India**, country selector, TMDB/JustWatch attribution
 - [x] **User features** — sign up / log in (scrypt-hashed passwords,
       httpOnly session cookie), watchlist, star ratings, trailer + OTT
@@ -142,8 +144,8 @@ lib/
                       overrides applied
   tmdb.js             server-only TMDB client (keys from env), pinned
                       trending title (Irandu Vaanam)
-  chennai-theatres.js Chennai theatre list + deterministic sample
-                      showtimes attached to every movie
+  chennai-theatres.js Chennai theatre list attached to every movie +
+                      live showtime links (BookMyShow / District)
   sample-data.js      labelled fictional catalogue (sample mode)
   search.js           inverted-index search + filters
   store.js            repository: PostgreSQL (DATABASE_URL) or in-memory
@@ -161,9 +163,9 @@ Typesense, or the PostgreSQL full-text index defined in `db/schema.sql`.
 
 - **Sample mode until a TMDB key is added** — fictional catalogue, clearly
   labelled. Adding the key in Railway variables is the only step to go live.
-- **Showtimes** are labelled sample listings (Chennai theatres, sample
-  times) until a licensed provider is connected; booking links are
-  labelled sample placeholders.
+- **Showtimes** are not embedded: BookMyShow/District offer no public
+  showtimes API, so live Chennai timings/booking are linked out per
+  movie instead of publishing placeholder times.
 - **News feed**: no official-source integration yet — sample placeholders in
   sample mode, empty (never invented) in live mode until a source connects.
 - **Persistence**: with `DATABASE_URL` (Railway PostgreSQL) user/admin

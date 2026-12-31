@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMovie, getRelated } from '@/lib/catalog';
-import { Poster, MovieCard, SampleBadge, Attribution, ChennaiShowtimes, formatDate, formatDateTime } from '@/components/ui';
+import { Poster, MovieCard, SampleBadge, Attribution, ChennaiTheatres, formatDate, formatDateTime } from '@/components/ui';
 import { MovieActions, Countdown } from '@/components/client';
 
 export const dynamic = 'force-dynamic';
@@ -87,7 +87,7 @@ export default async function MoviePage({ params }) {
         <section aria-label="Where to watch in India">
           <h2 className="font-display text-2xl">Where to watch (India)</h2>
           {movie.status === 'now-playing' && (
-            <p className="mt-3 text-sm font-semibold text-amber">In theatres now — see Chennai theatres &amp; showtimes below.</p>
+            <p className="mt-3 text-sm font-semibold text-amber">In theatres now — see Chennai theatres &amp; live showtimes below.</p>
           )}
           <dl className="mt-3 space-y-3 text-sm">
             {['stream', 'rent', 'buy'].map((kind) => (
@@ -103,9 +103,9 @@ export default async function MoviePage({ params }) {
         </section>
       </div>
 
-      <section className="mt-10" aria-label="Chennai theatres and showtimes">
-        <h2 className="font-display text-2xl">Chennai theatres &amp; showtimes</h2>
-        <ChennaiShowtimes movie={movie} />
+      <section className="mt-10" aria-label="Chennai theatres and live showtimes">
+        <h2 className="font-display text-2xl">Chennai theatres &amp; live showtimes</h2>
+        <ChennaiTheatres movie={movie} />
       </section>
 
       <section className="mt-10" aria-label="Trivia">
